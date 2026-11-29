@@ -243,6 +243,7 @@ function createMarkdownPreviewPanel(
 function getMarkdownPreviewResourceRoots(vscode, extensionUri, documentUri) {
   const roots = [
     vscode.Uri.joinPath(extensionUri, "media"),
+    vscode.Uri.joinPath(extensionUri, "node_modules", "katex", "dist"),
   ];
   const workspaceFolder = vscode.workspace?.getWorkspaceFolder?.(documentUri);
   if (workspaceFolder?.uri) {
@@ -584,7 +585,7 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
   <meta charset="UTF-8">
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; img-src ${cspSource} https: http: data:; font-src ${cspSource}; style-src ${cspSource} 'nonce-${nonce}'; script-src ${cspSource};"
+    content="default-src 'none'; img-src ${cspSource} https: http: data:; font-src ${cspSource}; style-src ${cspSource} 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; script-src ${cspSource};"
   >
   ${options.katexStylesheetUri ? `<link rel="stylesheet" href="${escapeHtml(options.katexStylesheetUri)}">` : ""}
   <style nonce="${nonce}">
@@ -858,6 +859,8 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
     .lm-md-mermaid-viewport { max-width: 100%; max-height: 72vh; overflow: auto; padding: 12px; overscroll-behavior: contain; }
     .lm-md-mermaid-canvas { position: relative; }
     .lm-md-mermaid-viewport svg { display: block; max-width: none !important; height: auto; }
+    body:not(.lm-md-light) .lm-md-mermaid-viewport svg foreignObject strong, body:not(.lm-md-light) .lm-md-mermaid-viewport svg foreignObject b { color: #ffd166 !important; font-weight: 800 !important; }
+    body.lm-md-light .lm-md-mermaid-viewport svg foreignObject strong, body.lm-md-light .lm-md-mermaid-viewport svg foreignObject b { color: #8a4600 !important; font-weight: 800 !important; }
     .lm-md-mermaid-error { color: var(--vscode-errorForeground); font-size: 12px; }
     article img { max-width: 100%; height: auto; border-radius: 3px; }
     article > * { content-visibility: auto; contain-intrinsic-size: auto 56px; }

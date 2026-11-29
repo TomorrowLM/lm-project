@@ -151,11 +151,73 @@ function clearCurrentSelection() {
 let mermaidRenderId = 0;
 let configuredMermaidTheme = "";
 
+function autoWrapMermaidFlowchartLabels(source) {
+  const lines = source.split(/\r?\n/);
+  const diagramStart = lines.findIndex((line) => /^\s*(?:flowchart|graph)\b/i.test(line));
+  if (diagramStart < 0) return source;
+
+  const wrapLabel = (value) => {
+    let label = value.trim();
+    // Keep labels with Markdown/HTML syntax unchanged; wrapping those safely
+    // requires parsing their formatting rather than treating them as plain text.
+    if (!label || /[`<>*_~()\[\]!]/.test(label)) return null;
+    if (label.startsWith('"') && label.endsWith('"')) {
+      label = label.slice(1, -1);
+      if (label.includes('"')) return null;
+    } else if (label.includes('"')) {
+      return null;
+    }
+    const estimatedWidth = Array.from(label).reduce(
+      (width, character) => width + (/[^\u0000-\u00ff]/u.test(character) ? 16 : 8),
+      0,
+    );
+    if (estimatedWidth < 180) return null;
+    return label ? `"\`${label}\`"` : null;
+  };
+
+  return lines.map((line, index) => {
+    if (index <= diagramStart || /^\s*%%/.test(line)) return line;
+    const commentStart = line.indexOf("%%");
+    const diagramLine = commentStart < 0 ? line : line.slice(0, commentStart);
+    const comment = commentStart < 0 ? "" : line.slice(commentStart);
+    const nodeLabels = [];
+
+    // Convert only simple rectangular node labels. Leave HTML, existing Markdown
+    // strings, and labels with nested syntax untouched to preserve Mermaid meaning.
+    let adapted = diagramLine.replace(
+      /(\b[A-Za-z_][\w.-]*\s*\[)([^\[\]\r\n]+)(\])/g,
+      (match, prefix, value, suffix) => {
+        const wrapped = wrapLabel(value);
+        if (!wrapped) return match;
+        const token = `\uE000LMMDNODE${nodeLabels.length}\uE001`;
+        nodeLabels.push({ token, replacement: `${prefix}${wrapped}${suffix}` });
+        return token;
+      },
+    );
+
+    // Mermaid's pipe-style edge labels are equivalent to a quoted Markdown label.
+    adapted = adapted.replace(/-->(?:\s*)\|([^|\r\n]+)\|/g, (match, value) => {
+      const wrapped = wrapLabel(value);
+      return wrapped ? ` -- ${wrapped} -->` : match;
+    });
+    for (const { token, replacement } of nodeLabels) {
+      adapted = adapted.replace(token, replacement);
+    }
+    return adapted + comment;
+  }).join("\n");
+}
+
 function configureMermaid() {
   if (!window.mermaid?.initialize) return false;
   const theme = document.body.classList.contains("lm-md-light") ? "default" : "dark";
   if (configuredMermaidTheme !== theme) {
-    window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme });
+    window.mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: "strict",
+      theme,
+      markdownAutoWrap: true,
+      flowchart: { wrappingWidth: 280 },
+    });
     configuredMermaidTheme = theme;
   }
   return true;
@@ -167,7 +229,16 @@ async function renderMermaidDiagram(host) {
 
   try {
     const id = `lm-md-mermaid-${++mermaidRenderId}`;
-    const result = await window.mermaid.render(id, source);
+    const renderSource = autoWrapMermaidFlowchartLabels(source);
+    let result;
+    try {
+      result = await window.mermaid.render(id, renderSource);
+    } catch (error) {
+      if (renderSource === source) throw error;
+      // If a Mermaid variant rejects the safe label conversion, retain the
+      // original diagram instead of replacing it with an error placeholder.
+      result = await window.mermaid.render(`${id}-original`, source);
+    }
     const svgTemplate = document.createElement("template");
     svgTemplate.innerHTML = result.svg;
     const styleNonce = document.querySelector("style[nonce]")?.nonce;
