@@ -1,5 +1,7 @@
 const MarkdownIt = require("markdown-it");
 const highlightJs = require("highlight.js/lib/common");
+const katex = require("katex");
+const texmath = require("markdown-it-texmath");
 
 const BLOCK_OPEN_TYPES = new Set([
   "blockquote_open",
@@ -273,6 +275,11 @@ function renderMarkdownDocument(markdown, options = {}) {
     typographer: false,
   });
 
+  md.use(texmath, {
+    engine: katex,
+    delimiters: "dollars",
+    katexOptions: { throwOnError: false, strict: "ignore" },
+  });
   md.renderer.rules.fence = renderFence(md);
   md.inline.ruler.before("html_inline", "safe_font_tags", parseSafeFontTag);
   md.inline.ruler.before("html_inline", "safe_image_tags", parseSafeImageTag);

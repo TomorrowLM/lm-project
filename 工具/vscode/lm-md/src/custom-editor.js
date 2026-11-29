@@ -97,6 +97,9 @@ class MarkdownCustomEditorProvider {
           "mermaid.bundle.js",
         ),
       );
+      const katexStylesheetUri = webview.asWebviewUri(
+        vscode.Uri.joinPath(context.extensionUri, "node_modules", "katex", "dist", "katex.min.css"),
+      );
       if (!initialHtmlSet) {
         webview.html = buildPreviewHtml(
           payload.bodyHtml,
@@ -108,6 +111,7 @@ class MarkdownCustomEditorProvider {
             changeEvents: this.changeHistory?.getEvents(currentDocument.uri) || [],
             fileName: payload.fileName,
             mermaidScriptUri: mermaidScriptUri.toString(),
+            katexStylesheetUri: katexStylesheetUri.toString(),
             externalOutline: true,
           },
         );

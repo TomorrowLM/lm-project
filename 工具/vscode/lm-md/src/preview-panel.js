@@ -483,6 +483,9 @@ class MarkdownPreviewPanel {
         "mermaid.bundle.js",
       ),
     );
+    const katexStylesheetUri = this.panel.webview.asWebviewUri(
+      this.vscode.Uri.joinPath(this.extensionUri, "node_modules", "katex", "dist", "katex.min.css"),
+    );
     const fileName = this.vscode.workspace.asRelativePath(document.uri);
     const payload = {
       bodyHtml: rendered.html,
@@ -517,6 +520,7 @@ class MarkdownPreviewPanel {
           changeEvents: this.changeHistoryStore?.getEvents(document.uri) || [],
           fileName,
           mermaidScriptUri: mermaidScriptUri.toString(),
+          katexStylesheetUri: katexStylesheetUri.toString(),
           externalOutline: true,
         },
       );
@@ -580,8 +584,9 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
   <meta charset="UTF-8">
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; img-src ${cspSource} https: http: data:; style-src ${cspSource} 'nonce-${nonce}'; script-src ${cspSource};"
+    content="default-src 'none'; img-src ${cspSource} https: http: data:; font-src ${cspSource}; style-src ${cspSource} 'nonce-${nonce}'; script-src ${cspSource};"
   >
+  ${options.katexStylesheetUri ? `<link rel="stylesheet" href="${escapeHtml(options.katexStylesheetUri)}">` : ""}
   <style nonce="${nonce}">
     :root {
       color-scheme: light dark;
