@@ -223,13 +223,45 @@ function configureMermaid() {
   return true;
 }
 
+function configureMermaidSource(source) {
+  const lines = String(source || "").split(/\r?\n/);
+  const hasFrontmatter = lines[0]?.trim() === "---";
+  const closingIndex = hasFrontmatter
+    ? lines.findIndex((line, index) => index > 0 && line.trim() === "---")
+    : -1;
+  const contentStart = hasFrontmatter && closingIndex >= 0 ? closingIndex + 1 : 0;
+  const diagramIndex = lines.findIndex((line, index) => index >= contentStart && line.trim() && !line.trim().startsWith("%%"));
+  if (diagramIndex < 0 || lines[diagramIndex].trim() !== "erDiagram") return source;
+
+  // Mermaid HTML labels can wrap ER fields inside narrow foreignObject cells,
+  // even when the preview has unused horizontal space. SVG text keeps labels
+  // on one line and lets the ER renderer measure each column correctly.
+  if (!hasFrontmatter) {
+    return `---\nconfig:\n  htmlLabels: false\n---\n${source}`;
+  }
+
+  if (closingIndex < 0) return source;
+  const frontmatter = lines.slice(1, closingIndex);
+  const configIndex = frontmatter.findIndex((line) => /^config\s*:\s*(?:#.*)?$/.test(line));
+  if (configIndex < 0) {
+    frontmatter.push("config:", "  htmlLabels: false");
+  } else {
+    const endIndex = frontmatter.findIndex((line, index) => index > configIndex && /^\S/.test(line));
+    const sectionEnd = endIndex < 0 ? frontmatter.length : endIndex;
+    const htmlLabelsIndex = frontmatter.findIndex((line, index) => index > configIndex && index < sectionEnd && /^\s+htmlLabels\s*:/.test(line));
+    if (htmlLabelsIndex >= 0) frontmatter[htmlLabelsIndex] = frontmatter[htmlLabelsIndex].replace(/:\s*(?:true|false)\s*(?:#.*)?$/i, ": false");
+    else frontmatter.splice(sectionEnd, 0, "  htmlLabels: false");
+  }
+  return [...lines.slice(0, 1), ...frontmatter, ...lines.slice(closingIndex)].join("\n");
+}
+
 async function renderMermaidDiagram(host) {
   const source = host.dataset.mermaidSource || "";
   if (!source || !configureMermaid()) return;
 
   try {
     const id = `lm-md-mermaid-${++mermaidRenderId}`;
-    const renderSource = autoWrapMermaidFlowchartLabels(source);
+    const renderSource = configureMermaidSource(autoWrapMermaidFlowchartLabels(source));
     let result;
     try {
       result = await window.mermaid.render(id, renderSource);
@@ -1041,95 +1073,85 @@ function initializeContentSearch() {
       },
     });
 
-  const getSearchableText = (block, includeTextNodes = false) => {
-    const walker = createSearchableTextWalker(block);
-    let text = "";
-    const textNodes = [];
-    let node;
-    while ((node = walker.nextNode())) {
-      const value = node.nodeValue || "";
-      const start = text.length;
-      text += value;
-      if (includeTextNodes) {
-        textNodes.push({ node, start, end: text.length });
-      }
-    }
-    return { text, textNodes };
-  };
-
-  const findMatchingBlocks = (blocks, searchPattern, queryLength) => {
+  const findSearchMatches = (blocks, searchPattern) => {
+    const matches = [];
     const blockSet = new Set(blocks);
-    const stateByBlock = new Map(
-      blocks.map((block) => [block, { matched: false, tail: "" }]),
+    const searchDataByBlock = new Map(
+      blocks.map((block) => [block, { text: "", textNodes: [] }]),
     );
     const walker = createSearchableTextWalker(article);
     let node;
     while ((node = walker.nextNode())) {
+      let block = node.parentElement;
+      while (block && block !== article && !blockSet.has(block)) {
+        block = block.parentElement;
+      }
+      if (!block || block === article) continue;
+      const searchData = searchDataByBlock.get(block);
       const value = node.nodeValue || "";
-      let ancestor = node.parentElement;
-      while (ancestor && ancestor !== article) {
-        const state = blockSet.has(ancestor) ? stateByBlock.get(ancestor) : null;
-        if (state && !state.matched) {
-          const combined = state.tail + value;
-          if (searchPattern.test(combined)) state.matched = true;
-          state.tail = combined.slice(-queryLength);
+      const start = searchData.text.length;
+      searchData.text += value;
+      searchData.textNodes.push({ node, start, end: searchData.text.length });
+    }
+
+    for (const [block, searchData] of searchDataByBlock) {
+      const pattern = new RegExp(searchPattern.source, "giu");
+      let match;
+      while ((match = pattern.exec(searchData.text))) {
+        const start = match.index;
+        const end = start + match[0].length;
+        const segments = [];
+        let low = 0;
+        let high = searchData.textNodes.length;
+        while (low < high) {
+          const middle = (low + high) >>> 1;
+          if (searchData.textNodes[middle].end <= start) low = middle + 1;
+          else high = middle;
         }
-        ancestor = ancestor.parentElement;
+        for (let index = low; index < searchData.textNodes.length; index += 1) {
+          const segment = searchData.textNodes[index];
+          if (segment.start >= end) break;
+          segments.push({
+            node: segment.node,
+            start: Math.max(start, segment.start) - segment.start,
+            end: Math.min(end, segment.end) - segment.start,
+          });
+        }
+        if (segments.length) matches.push({ block, segments, marks: [] });
       }
     }
-    return blocks.filter((block) => stateByBlock.get(block).matched);
+    return matches;
   };
 
-  const collectHighlightRanges = (searchData, searchPattern, rangesByNode) => {
-    const pattern = new RegExp(searchPattern.source, "giu");
-    let match;
-    while ((match = pattern.exec(searchData.text))) {
-      const start = match.index;
-      const end = start + match[0].length;
-      let low = 0;
-      let high = searchData.textNodes.length;
-      while (low < high) {
-        const middle = (low + high) >>> 1;
-        if (searchData.textNodes[middle].end <= start) low = middle + 1;
-        else high = middle;
-      }
-      for (let index = low; index < searchData.textNodes.length; index += 1) {
-        const segment = searchData.textNodes[index];
-        if (segment.start >= end) break;
+  const applyHighlightRanges = (matches) => {
+    const rangesByNode = new Map();
+    matches.forEach((match, matchIndex) => {
+      match.segments.forEach((segment) => {
         const ranges = rangesByNode.get(segment.node) || [];
-        ranges.push([
-          Math.max(start, segment.start) - segment.start,
-          Math.min(end, segment.end) - segment.start,
-        ]);
+        ranges.push({ ...segment, matchIndex });
         rangesByNode.set(segment.node, ranges);
-      }
-    }
-  };
-
-  const applyHighlightRanges = (rangesByNode) => {
+      });
+    });
     for (const [textNode, ranges] of rangesByNode) {
-      const merged = [];
-      ranges.sort((left, right) => left[0] - right[0] || right[1] - left[1]);
-      for (const [start, end] of ranges) {
-        const previousRange = merged[merged.length - 1];
-        if (previousRange && start <= previousRange[1]) {
-          previousRange[1] = Math.max(previousRange[1], end);
-        } else {
-          merged.push([start, end]);
-        }
-      }
-
-      for (const [start, end] of merged.reverse()) {
+      ranges.sort((left, right) => right.start - left.start || right.end - left.end);
+      for (const range of ranges) {
         if (!textNode.parentNode) continue;
-        textNode.splitText(end);
-        const matchedText = textNode.splitText(start);
+        textNode.splitText(range.end);
+        const matchedText = textNode.splitText(range.start);
         const mark = document.createElement("mark");
         mark.className = "lm-md-search-highlight";
         mark.dataset.lmMdSearchHighlight = "true";
+        mark.dataset.lmMdSearchMatch = String(range.matchIndex);
         matchedText.parentNode.replaceChild(mark, matchedText);
         mark.appendChild(matchedText);
       }
     }
+    matches.forEach((match, matchIndex) => {
+      match.marks = Array.from(
+        article.querySelectorAll(`mark[data-lm-md-search-match="${matchIndex}"]`),
+      );
+      delete match.segments;
+    });
   };
 
   const updateVisuals = (shouldScroll) => {
@@ -1146,7 +1168,8 @@ function initializeContentSearch() {
       ? (matches.length ? `${currentIndex + 1}/${matches.length}` : "0/0")
       : "";
     if (shouldScroll && currentIndex >= 0) {
-      matches[currentIndex].block.scrollIntoView({ behavior: "smooth", block: "center" });
+      const target = matches[currentIndex].marks[0] || matches[currentIndex].block;
+      target.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
     }
   };
 
@@ -1156,31 +1179,16 @@ function initializeContentSearch() {
     const blocks = Array.from(
       article.querySelectorAll("[data-md-start-line][data-md-end-line]"),
     );
+    // A visible text node can inherit source-map ranges from nested containers
+    // (for example, a list and its nested list). Attribute each node only to
+    // its nearest mapped block so each occurrence is searched exactly once.
     const searchPattern = query ? new RegExp(escapeSearchRegex(query), "iu") : null;
     matches = [];
     if (searchPattern) {
-      matches = findMatchingBlocks(blocks, searchPattern, query.length).map((block) => ({
-        block,
-        marks: [],
-      }));
+      matches = findSearchMatches(blocks, searchPattern);
     }
     if (query && matches.length) {
-      const rangesByNode = new Map();
-      const matchingBlocks = new Set(matches.map(({ block }) => block));
-      const highlightRoots = matches.filter(({ block }) => {
-        const ancestor = block.parentElement?.closest(
-          "[data-md-start-line][data-md-end-line]",
-        );
-        return !ancestor || !matchingBlocks.has(ancestor);
-      });
-      highlightRoots.forEach(({ block }) => {
-        const searchData = getSearchableText(block, true);
-        collectHighlightRanges(searchData, searchPattern, rangesByNode);
-      });
-      applyHighlightRanges(rangesByNode);
-      matches.forEach((match) => {
-        match.marks = Array.from(match.block.querySelectorAll("mark.lm-md-search-highlight"));
-      });
+      applyHighlightRanges(matches);
     }
     currentIndex = matches.length ? 0 : -1;
     updateVisuals(shouldScroll);

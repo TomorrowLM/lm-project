@@ -71,7 +71,7 @@ test("builds a directory and Copilot sync controls into the preview", () => {
   assert.match(html, /id="lm-md-toc-panel" class="lm-md-toc-panel"/);
   assert.match(html, /id="lm-md-toc-content" class="lm-md-toc-content"/);
   assert.doesNotMatch(html, /::details-content/);
-  assert.match(html, /article > \* \{ content-visibility: auto; contain-intrinsic-size: auto 56px; \}/);
+  assert.match(html, /article > \*:not\(\.lm-md-mermaid\) \{ content-visibility: auto; contain-intrinsic-size: auto 56px; \}/);
   assert.doesNotMatch(html, /backdrop-filter: blur/);
   assert.match(html, /flex-basis: 260px; width: 260px/);
   assert.match(html, /class="lm-md-toc-scroll"/);
@@ -210,7 +210,9 @@ test("loads Mermaid from the extension bundle before the preview script", () => 
   });
 
   assert.match(html, /<script src="webview:mermaid\.bundle\.js"><\/script>\s*<script src="webview:preview\.js"><\/script>/);
-  assert.match(html, /\.lm-md-mermaid svg \{ max-width: 100%; height: auto; \}/);
+  assert.match(html, /\.lm-md-mermaid-viewport svg \{ display: block; max-width: none !important; height: auto; \}/);
+  assert.match(html, /article table:not\(\.lm-md-mermaid table\)/);
+  assert.match(html, /article th:not\(\.lm-md-mermaid th\)/);
 });
 
 test("preview script supports section controls and content search", () => {

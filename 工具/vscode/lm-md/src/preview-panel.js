@@ -863,14 +863,14 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
     body.lm-md-light .lm-md-mermaid-viewport svg foreignObject strong, body.lm-md-light .lm-md-mermaid-viewport svg foreignObject b { color: #8a4600 !important; font-weight: 800 !important; }
     .lm-md-mermaid-error { color: var(--vscode-errorForeground); font-size: 12px; }
     article img { max-width: 100%; height: auto; border-radius: 3px; }
-    article > * { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+    article > *:not(.lm-md-mermaid) { content-visibility: auto; contain-intrinsic-size: auto 56px; }
     code { font-family: var(--vscode-editor-font-family); }
     article blockquote { margin: 14px 0; padding: 9px 14px; border-left: 3px solid var(--vscode-textBlockQuote-border); color: var(--vscode-textBlockQuote-foreground); background: color-mix(in srgb, var(--vscode-textBlockQuote-border) 7%, transparent); }
     article a { color: var(--vscode-textLink-foreground); text-underline-offset: 2px; }
-    article table { display: block; width: fit-content; max-width: 100%; overflow: auto; border-collapse: collapse; font-size: .9em; line-height: 1.55; }
-    article th, article td { min-width: 72px; padding: 7px 10px; border: 1px solid var(--vscode-panel-border); text-align: left; vertical-align: top; }
-    article th { position: sticky; top: 0; background: color-mix(in srgb, var(--vscode-editor-background) 88%, var(--vscode-editor-foreground)); font-weight: 700; }
-    article tr:nth-child(even) td { background: color-mix(in srgb, var(--vscode-editor-background) 94%, var(--vscode-editor-foreground)); }
+    article table:not(.lm-md-mermaid table) { display: block; width: fit-content; max-width: 100%; overflow: auto; border-collapse: collapse; font-size: .9em; line-height: 1.55; }
+    article th:not(.lm-md-mermaid th), article td:not(.lm-md-mermaid td) { min-width: 72px; padding: 7px 10px; border: 1px solid var(--vscode-panel-border); text-align: left; vertical-align: top; }
+    article th:not(.lm-md-mermaid th) { position: sticky; top: 0; background: color-mix(in srgb, var(--vscode-editor-background) 88%, var(--vscode-editor-foreground)); font-weight: 700; }
+    article tr:nth-child(even):not(.lm-md-mermaid tr) td:not(.lm-md-mermaid td) { background: color-mix(in srgb, var(--vscode-editor-background) 94%, var(--vscode-editor-foreground)); }
     article hr { margin: 26px 0; border: 0; border-top: 1px solid var(--vscode-panel-border); }
     .lm-md-context-menu { position: fixed; z-index: 20; min-width: 150px; padding: 4px; border: 1px solid var(--vscode-menu-border, var(--vscode-panel-border)); border-radius: 4px; background: var(--vscode-menu-background, var(--vscode-editor-background)); box-shadow: 0 4px 14px color-mix(in srgb, black 35%, transparent); }
     .lm-md-context-menu button { display: block; width: 100%; text-align: left; color: var(--vscode-menu-foreground, var(--vscode-editor-foreground)); background: transparent; border: 0; }
