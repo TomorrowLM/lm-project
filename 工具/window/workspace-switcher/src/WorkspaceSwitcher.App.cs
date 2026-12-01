@@ -500,9 +500,10 @@ namespace WorkspaceSwitcher.App
         public const int HideButtonHeight = 34;
         public const int HideButtonRadius = 8;
         public const int HideButtonTopMargin = 6;
-        public const float ControlFontSize = 16f;
+        public const float ControlFontSize = 19.2f;
         public const float HideButtonFontSize = ControlFontSize;
-        public const int RefreshButtonWidth = 110;
+        public const int ClearAllButtonWidth = 140;
+        public const int RefreshButtonWidth = 130;
         public const int RefreshButtonHeight = 34;
         public const int RefreshButtonRadius = 8;
         public const int DeleteButtonWidth = 58;
@@ -876,6 +877,13 @@ namespace WorkspaceSwitcher.App
                 {
                     CancelPendingWorkspaceItemClick();
                     Hide();
+                    return;
+                }
+
+                if (IsClearAllButtonAt(logicalPoint.X, logicalPoint.Y))
+                {
+                    CancelPendingWorkspaceItemClick();
+                    ConfirmClearAllWorkspaceRecords();
                     return;
                 }
 
@@ -1286,6 +1294,7 @@ namespace WorkspaceSwitcher.App
 
             if (GetDisplayTabAt(clientPoint.X, clientPoint.Y) != null
                 || IsHideButtonAt(clientPoint.X, clientPoint.Y)
+                || IsClearAllButtonAt(clientPoint.X, clientPoint.Y)
                 || IsRefreshButtonAt(clientPoint.X, clientPoint.Y)
                 || IsAddBlockAt(clientPoint.Y)
                 || GetDeleteButtonWorkspaceAt(clientPoint.X, clientPoint.Y) != 0
@@ -1504,7 +1513,14 @@ namespace WorkspaceSwitcher.App
                     Point numberLocation = new Point(card.Left + 13, card.Top + 11);
                     Size numberSize = TextRenderer.MeasureText(displayIndexText, titleFont, new Size(120, 40), TextFormatFlags.NoPadding);
                     DrawText(graphics, displayIndexText, titleFont, numberLocation, isActive ? Color.FromArgb(WorkspaceVisualMetrics.AccentArgb) : Color.FromArgb(WorkspaceVisualMetrics.TextArgb));
-                    DrawText(graphics, isActive ? "当前工作区" : "工作区 " + id, titleFont, new Point(numberLocation.X + numberSize.Width + 2, card.Top + 11), Color.FromArgb(WorkspaceVisualMetrics.TextArgb));
+                    string workspaceTitle = id == 1 ? "公共应用" : (isActive ? "当前工作区" : "工作区 " + id);
+                    Point titleLocation = new Point(numberLocation.X + numberSize.Width + 2, card.Top + 11);
+                    DrawText(graphics, workspaceTitle, titleFont, titleLocation, Color.FromArgb(WorkspaceVisualMetrics.TextArgb));
+                    if (id == 1)
+                    {
+                        Size titleSize = TextRenderer.MeasureText(workspaceTitle, titleFont, new Size(240, 40), TextFormatFlags.NoPadding);
+                        DrawText(graphics, "所有工作区可见", smallFont, new Point(titleLocation.X + titleSize.Width + 8, card.Top + 18), Color.FromArgb(WorkspaceVisualMetrics.MutedTextArgb));
+                    }
                     DrawWorkspaceItems(graphics, itemFont, muted, card, id);
                     if (id == hoveredWorkspaceId && id != 1)
                     {
@@ -1527,6 +1543,7 @@ namespace WorkspaceSwitcher.App
                 graphics.Restore(contentState);
             }
             DrawContentScrollBar(graphics);
+            DrawClearAllButton(graphics);
             DrawRefreshButton(graphics);
             DrawHideButton(graphics);
         }
@@ -1910,6 +1927,7 @@ namespace WorkspaceSwitcher.App
             if (GetWorkspaceAt(location.X, location.Y) != 0
                 || IsAddBlockAt(location.Y)
                 || IsHideButtonAt(location.X, location.Y)
+                || IsClearAllButtonAt(location.X, location.Y)
                 || IsRefreshButtonAt(location.X, location.Y)
                 || GetDisplayTabAt(location.X, location.Y) != null)
             {
@@ -2344,7 +2362,7 @@ namespace WorkspaceSwitcher.App
             foreach (int workspaceId in workspaceLayout.GetWorkspaceIds())
             {
                 int targetWorkspaceId = workspaceId;
-                ToolStripMenuItem target = new ToolStripMenuItem("工作区 " + targetWorkspaceId);
+                ToolStripMenuItem target = new ToolStripMenuItem(targetWorkspaceId == 1 ? "公共应用（工作区 1）" : "工作区 " + targetWorkspaceId);
                 target.Click += delegate { MoveWorkspaceItemToWorkspace(item, targetWorkspaceId); };
                 workspaceAction.DropDownItems.Add(target);
             }
@@ -2413,13 +2431,17 @@ namespace WorkspaceSwitcher.App
             }
 
             catalog.MoveWindow(item.WindowHandle, targetWorkspaceId);
-            if (targetWorkspaceId == activeWorkspace)
+            if (WorkspaceVisibilityPolicy.ShouldHide(targetWorkspaceId, activeWorkspace))
+            {
+                NativeMethods.ShowWindow(window, NativeMethods.SW_HIDE);
+            }
+            else if (targetWorkspaceId == activeWorkspace)
             {
                 ShowWorkspaceItem(item, window, false);
             }
             else
             {
-                NativeMethods.ShowWindow(window, NativeMethods.SW_HIDE);
+                ShowWorkspaceItemWithoutActivation(item, window);
             }
 
             SaveState();
@@ -2553,9 +2575,14 @@ namespace WorkspaceSwitcher.App
                 return;
             }
 
-            if (NativeMethods.IsIconic(window))
+            if (NativeMethods.IsIconic(window) || !NativeMethods.IsZoomed(window))
             {
-                MoveMinimizedWindowToDisplay(window, targetScreen);
+                if (MoveNormalWindowToDisplayMaximized(window, targetScreen))
+                {
+                    catalog.SetWindowUserMinimized(item.WindowHandle, false);
+                    catalog.SetWindowMaximized(item.WindowHandle, true);
+                    SaveState();
+                }
                 Invalidate();
                 return;
             }
@@ -2572,14 +2599,18 @@ namespace WorkspaceSwitcher.App
             Rectangle targetBounds = isMaximized
                 ? targetScreen.Bounds
                 : MapWindowBoundsToDisplay(sourceBounds, sourceScreen.WorkingArea, targetScreen.WorkingArea);
-            bool moved = NativeMethods.SetWindowPos(
-                window,
-                IntPtr.Zero,
-                targetBounds.Left,
-                targetBounds.Top,
-                targetBounds.Width,
-                targetBounds.Height,
-                NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED);
+            bool moved = isMaximized && MoveMaximizedWindowToDisplay(window, targetScreen, targetBounds);
+            if (!moved)
+            {
+                moved = NativeMethods.SetWindowPos(
+                    window,
+                    IntPtr.Zero,
+                    targetBounds.Left,
+                    targetBounds.Top,
+                    targetBounds.Width,
+                    targetBounds.Height,
+                    NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED);
+            }
             if (moved)
             {
                 NativeMethods.RedrawWindow(
@@ -2592,6 +2623,102 @@ namespace WorkspaceSwitcher.App
                         | NativeMethods.RDW_FRAME);
             }
             Invalidate();
+        }
+
+        private static bool MoveNormalWindowToDisplayMaximized(IntPtr window, Screen targetScreen)
+        {
+            if (NativeMethods.IsIconic(window))
+            {
+                NativeMethods.ShowWindow(window, NativeMethods.SW_RESTORE);
+            }
+
+            NativeMethods.Rect rawBounds;
+            if (!NativeMethods.GetWindowRect(window, out rawBounds))
+            {
+                return false;
+            }
+            Rectangle sourceBounds = Rectangle.FromLTRB(rawBounds.Left, rawBounds.Top, rawBounds.Right, rawBounds.Bottom);
+            Rectangle targetBounds = MapWindowBoundsToDisplay(sourceBounds, Screen.FromHandle(window).WorkingArea, targetScreen.WorkingArea);
+            if (!NativeMethods.SetWindowPos(window, IntPtr.Zero, targetBounds.Left, targetBounds.Top,
+                targetBounds.Width, targetBounds.Height, NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE))
+            {
+                return false;
+            }
+
+            NativeMethods.ShowWindow(window, NativeMethods.SW_SHOWMAXIMIZED);
+            return NativeMethods.IsZoomed(window)
+                && String.Equals(Screen.FromHandle(window).DeviceName, targetScreen.DeviceName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool MoveMaximizedWindowToDisplay(IntPtr window, Screen targetScreen, Rectangle targetBounds)
+        {
+            NativeMethods.WindowPlacement placement = new NativeMethods.WindowPlacement();
+            placement.Length = Marshal.SizeOf(typeof(NativeMethods.WindowPlacement));
+            if (!NativeMethods.GetWindowPlacement(window, ref placement))
+            {
+                return false;
+            }
+
+            // Keep both the restore rectangle and maximized monitor in sync.
+            Point workspaceScreenOffset = GetWorkspaceScreenOffset();
+            Rectangle normalWorkspaceBounds = Rectangle.FromLTRB(
+                placement.NormalPosition.Left,
+                placement.NormalPosition.Top,
+                placement.NormalPosition.Right,
+                placement.NormalPosition.Bottom);
+            Rectangle normalScreenBounds = normalWorkspaceBounds;
+            normalScreenBounds.Offset(workspaceScreenOffset);
+            Screen sourceScreen = Screen.FromRectangle(normalScreenBounds);
+            Rectangle targetNormalScreenBounds = MapWindowBoundsToDisplay(
+                normalScreenBounds,
+                sourceScreen.WorkingArea,
+                targetScreen.WorkingArea);
+            Rectangle targetNormalWorkspaceBounds = targetNormalScreenBounds;
+            targetNormalWorkspaceBounds.Offset(-workspaceScreenOffset.X, -workspaceScreenOffset.Y);
+            placement.NormalPosition = new NativeMethods.Rect
+            {
+                Left = targetNormalWorkspaceBounds.Left,
+                Top = targetNormalWorkspaceBounds.Top,
+                Right = targetNormalWorkspaceBounds.Right,
+                Bottom = targetNormalWorkspaceBounds.Bottom
+            };
+
+            Point targetMaximizedScreenPosition = new Point(
+                targetBounds.Left + targetScreen.WorkingArea.Left - targetScreen.Bounds.Left,
+                targetBounds.Top + targetScreen.WorkingArea.Top - targetScreen.Bounds.Top);
+            placement.MaxPosition = new NativeMethods.Point
+            {
+                X = targetMaximizedScreenPosition.X - workspaceScreenOffset.X,
+                Y = targetMaximizedScreenPosition.Y - workspaceScreenOffset.Y
+            };
+            // Restore onto the target display before maximizing again. Moving an
+            // already-maximized HWND directly with SetWindowPos can leave some
+            // applications with a stale client surface after WM_DPICHANGED.
+            placement.ShowCommand = NativeMethods.SW_RESTORE;
+            if (!NativeMethods.SetWindowPlacement(window, ref placement))
+            {
+                return false;
+            }
+
+            if (NativeMethods.IsZoomed(window))
+            {
+                NativeMethods.ShowWindow(window, NativeMethods.SW_RESTORE);
+            }
+
+            // SetWindowPlacement uses workspace coordinates; reassert the mapped
+            // rectangle in screen coordinates while the window is restored.
+            if (!NativeMethods.SetWindowPos(window, IntPtr.Zero,
+                targetNormalScreenBounds.Left,
+                targetNormalScreenBounds.Top,
+                targetNormalScreenBounds.Width, targetNormalScreenBounds.Height,
+                NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE | NativeMethods.SWP_FRAMECHANGED))
+            {
+                return false;
+            }
+
+            NativeMethods.ShowWindow(window, NativeMethods.SW_SHOWMAXIMIZED);
+            return NativeMethods.IsZoomed(window)
+                && String.Equals(Screen.FromHandle(window).DeviceName, targetScreen.DeviceName, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool MoveMinimizedWindowToDisplay(IntPtr window, Screen targetScreen)
@@ -2857,7 +2984,7 @@ namespace WorkspaceSwitcher.App
 
             int applicationCount = catalog.GetWorkspaceItems(workspaceId).Count;
             string message = "删除“工作区 " + workspaceId + "”？\r\n\r\n"
-                + "其中的 " + applicationCount + " 个应用不会关闭，将移动到默认工作区。";
+                + "其中的 " + applicationCount + " 个应用不会关闭，将移入公共应用区（工作区 1），并在其他工作区保持可见。";
             if (MessageBox.Show(
                 this,
                 message,
@@ -2887,9 +3014,90 @@ namespace WorkspaceSwitcher.App
             }
 
             selectedApplicationWindowHandle = 0;
+            ShowPublicWorkspaceItemsWithoutActivation();
             FitPanelHeightToContent();
             SaveState();
             Invalidate();
+        }
+
+        private void ConfirmClearAllWorkspaceRecords()
+        {
+            int applicationCount = catalog.GetAllItems().Count;
+            if (applicationCount == 0)
+            {
+                MessageBox.Show(this, "当前没有工作区应用记录。", "清空所有记录", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string message = "清空所有工作区的应用记录？\r\n\r\n"
+                + "将移除全部工作区中的 " + applicationCount + " 条应用记录，包括工作区 1 的公共应用。\r\n\r\n"
+                + "工作区本身会保留；运行中的应用窗口不会关闭或最小化。";
+            if (MessageBox.Show(
+                this,
+                message,
+                "确认清空工作区应用记录",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            ClearAllWorkspaceRecords();
+        }
+
+        private void ClearAllWorkspaceRecords()
+        {
+            System.Collections.Generic.IList<WorkspaceItem> items = catalog.GetAllItems();
+            foreach (WorkspaceItem item in items)
+            {
+                catalog.RemoveWindow(item.WindowHandle);
+                pendingWorkspaceMinimizeEvents.Remove(item.WindowHandle);
+                workspaceMinimizedWindows.Remove(item.WindowHandle);
+            }
+
+            selectedApplicationWindowHandle = 0;
+            pendingApplicationClick = null;
+            applicationClickTimer.Stop();
+            FitPanelHeightToContent();
+            SaveState();
+            Invalidate();
+        }
+
+        private void ShowPublicWorkspaceItemsWithoutActivation()
+        {
+            foreach (WorkspaceItem item in catalog.GetWorkspaceItems(1))
+            {
+                IntPtr window;
+                if (!TryResolveWorkspaceWindow(item, out window))
+                {
+                    catalog.SetWindowAvailable(item.WindowHandle, false);
+                    continue;
+                }
+
+                ShowWorkspaceItemWithoutActivation(item, window);
+            }
+        }
+
+        private static void ShowWorkspaceItemWithoutActivation(WorkspaceItem item, IntPtr window)
+        {
+            if (item == null || item.IsUserMinimized || NativeMethods.IsIconic(window) || NativeMethods.IsWindowVisible(window))
+            {
+                return;
+            }
+
+            NativeMethods.SetWindowPos(
+                window,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                NativeMethods.SWP_NOMOVE
+                    | NativeMethods.SWP_NOSIZE
+                    | NativeMethods.SWP_NOZORDER
+                    | NativeMethods.SWP_NOACTIVATE
+                    | NativeMethods.SWP_SHOWWINDOW);
         }
 
         private void MoveWorkspaceToIndex(int workspaceId, int index)
@@ -2916,6 +3124,11 @@ namespace WorkspaceSwitcher.App
             Capture = false;
         }
 
+        private int GetWorkspaceForItemActivation(WorkspaceItem item)
+        {
+            return item == null || item.WorkspaceId == 1 ? activeWorkspace : item.WorkspaceId;
+        }
+
         private void ToggleWindowMaximize(WorkspaceItem item)
         {
             if (item == null)
@@ -2937,10 +3150,17 @@ namespace WorkspaceSwitcher.App
 
                 item = FindWorkspaceItem(item.WorkspaceId, window.ToInt64()) ?? item;
                 catalog.SetWindowUserMinimized(item.WindowHandle, false);
-                ShowWorkspace(item.WorkspaceId, window.ToInt64());
                 bool shouldMaximize = !NativeMethods.IsZoomed(window);
+                ShowWorkspace(GetWorkspaceForItemActivation(item), window.ToInt64());
                 catalog.SetWindowMaximized(item.WindowHandle, shouldMaximize);
-                ShowWindowUsingSavedState(window, shouldMaximize);
+                if (shouldMaximize)
+                {
+                    ShowWindowUsingSavedState(window, true);
+                }
+                else
+                {
+                    RestoreWindowCenteredOnCurrentScreen(window);
+                }
                 NativeMethods.SetForegroundWindow(window);
                 SaveState();
                 Invalidate();
@@ -2950,6 +3170,18 @@ namespace WorkspaceSwitcher.App
                 foregroundSyncSuppression = Math.Max(0, foregroundSyncSuppression - 1);
                 KeepPanelVisibleForApplicationFocus();
             }
+        }
+
+        private static bool RestoreWindowCenteredOnCurrentScreen(IntPtr window)
+        {
+            Rectangle area = Screen.FromHandle(window).WorkingArea;
+            int width = Math.Max(1, area.Width / 2);
+            int height = Math.Max(1, area.Height / 2);
+            int left = area.Left + (area.Width - width) / 2;
+            int top = area.Top + (area.Height - height) / 2;
+            NativeMethods.ShowWindow(window, NativeMethods.SW_RESTORE);
+            return NativeMethods.SetWindowPos(window, IntPtr.Zero, left, top, width, height,
+                NativeMethods.SWP_NOZORDER | NativeMethods.SWP_NOACTIVATE);
         }
 
         private void RefreshWorkspaceState()
@@ -2995,6 +3227,48 @@ namespace WorkspaceSwitcher.App
             if (changed)
             {
                 SaveState();
+            }
+        }
+
+        private Rectangle GetClearAllButtonBounds()
+        {
+            int logicalWidth = GetLogicalClientSize().Width;
+            int availableWidth = logicalWidth
+                - (WorkspaceVisualMetrics.SideMargin * 2)
+                - WorkspaceVisualMetrics.HideButtonWidth
+                - WorkspaceVisualMetrics.RefreshButtonWidth
+                - 12;
+            int buttonWidth = Math.Max(84, Math.Min(WorkspaceVisualMetrics.ClearAllButtonWidth, availableWidth));
+            return new Rectangle(
+                logicalWidth
+                    - WorkspaceVisualMetrics.SideMargin
+                    - WorkspaceVisualMetrics.HideButtonWidth
+                    - 6
+                    - WorkspaceVisualMetrics.RefreshButtonWidth
+                    - 6
+                    - buttonWidth,
+                WorkspaceVisualMetrics.HideButtonTopMargin,
+                buttonWidth,
+                WorkspaceVisualMetrics.RefreshButtonHeight);
+        }
+
+        private bool IsClearAllButtonAt(int clientX, int clientY)
+        {
+            return GetClearAllButtonBounds().Contains(clientX, clientY);
+        }
+
+        private void DrawClearAllButton(Graphics graphics)
+        {
+            Rectangle button = GetClearAllButtonBounds();
+            using (System.Drawing.Drawing2D.GraphicsPath path = WorkspaceVisuals.CreateRoundedPath(button, WorkspaceVisualMetrics.RefreshButtonRadius))
+            using (Brush fill = new SolidBrush(Color.White))
+            using (Pen border = new Pen(Color.FromArgb(WorkspaceVisualMetrics.DeleteButtonBorderArgb), 1f))
+            using (Font font = CreateTextFont(WorkspaceVisualMetrics.ControlFontSize, FontStyle.Regular))
+            {
+                graphics.FillPath(fill, path);
+                graphics.DrawPath(border, path);
+                string label = button.Width < 126 ? "清空全部" : "清空所有记录";
+                DrawCenteredText(graphics, label, font, button, Color.FromArgb(WorkspaceVisualMetrics.DeleteButtonArgb));
             }
         }
 
@@ -4161,6 +4435,12 @@ namespace WorkspaceSwitcher.App
 
                     if (!WorkspaceVisibilityPolicy.ShouldHide(id, workspaceId))
                     {
+                        if (id == 1 && workspaceId != 1)
+                        {
+                            ShowWorkspaceItemWithoutActivation(item, window);
+                            continue;
+                        }
+
                         if (minimizeAllItems && selectedWindowHandle == 0
                             && WorkspaceFocusPolicy.ShouldMinimizeAllForWorkspaceClick(workspaceId, id, item.WindowHandle))
                         {
@@ -4289,7 +4569,7 @@ namespace WorkspaceSwitcher.App
 
                 item = FindWorkspaceItem(item.WorkspaceId, window.ToInt64()) ?? item;
                 catalog.SetWindowUserMinimized(item.WindowHandle, false);
-                ShowWorkspace(item.WorkspaceId, window.ToInt64());
+                ShowWorkspace(GetWorkspaceForItemActivation(item), window.ToInt64());
                 ShowWorkspaceItem(item, window, true);
                 NativeMethods.SetForegroundWindow(window);
             }

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WorkspaceSwitcher · 公共应用与清空记录 Demo</title>
+  <style>
+    :root { --ink:#17243b; --muted:#66758d; --blue:#3475f6; --line:#d8e2ef; --danger:#bd5360; --danger-line:#e5b7bd; --radius:20px; }
+    * { box-sizing:border-box; }
+    body { min-height:100vh; margin:0; padding:32px 20px; color:var(--ink); font-family:"Microsoft YaHei UI","Segoe UI",sans-serif; background:#d7dce4 url("assets/windows-wallpaper.jpg") center/cover fixed no-repeat; }
+    .stage { width:min(760px,100%); margin:0 auto; }
+    .panel { padding:9px 20px 20px; border:1px solid rgba(255,255,255,.82); border-radius:var(--radius); background:rgba(247,250,255,.66); box-shadow:inset 1px 1px 0 rgba(255,255,255,.78),0 18px 48px rgba(20,35,58,.20); backdrop-filter:blur(25px) saturate(125%); -webkit-backdrop-filter:blur(25px) saturate(125%); }
+    button { font:inherit; cursor:pointer; }
+    .top-actions { display:flex; justify-content:flex-end; align-items:center; gap:6px; min-height:40px; margin-bottom:8px; }
+    .top-button { height:34px; padding:0 7px; border:1px solid var(--line); border-radius:8px; background:rgba(255,255,255,.93); color:var(--blue); font-size:19.2px; white-space:nowrap; box-shadow:0 1px 1px rgba(20,35,58,.03); }
+    .top-button.clear { width:140px; border-color:var(--danger-line); color:var(--danger); }
+    .top-button.refresh { width:130px; }
+    .top-button.hide { width:72px; color:var(--muted); }
+    .top-button:hover { filter:brightness(.98); }
+    .top-button.clear:hover { background:#fff7f7; }
+    .filters { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:22px; }
+    .filter { height:36px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,.91); color:var(--ink); font-size:19.2px; }
+    .filter.active { border:2px solid #4a83fa; background:#edf4ff; color:#2868e6; }
+    .workspace,.add-workspace { border:1px solid var(--line); border-radius:18px; background:rgba(255,255,255,.94); box-shadow:0 2px 8px rgba(38,61,91,.04); }
+    .workspace { min-height:100px; padding:14px 16px; margin-bottom:8px; }
+    .workspace.public { border-color:#92b2f4; background:rgba(239,246,255,.96); }
+    .workspace.current { border:1px solid #4a83fa; background:rgba(237,244,255,.96); }
+    .workspace-title { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 9px; font-size:21px; font-weight:700; line-height:1.2; }
+    .workspace-title .number { color:#2868e6; }
+    .badge { padding:3px 8px; border:1px solid #cadbfb; border-radius:20px; color:#376bc3; background:#fff; font-size:12px; font-weight:600; }
+    .apps { display:flex; flex-wrap:wrap; gap:8px; }
+    .app { display:inline-flex; align-items:center; min-height:36px; max-width:100%; padding:6px 12px; overflow:hidden; border:1px solid var(--line); border-radius:10px; background:rgba(249,251,255,.96); color:var(--ink); font-size:16px; white-space:nowrap; text-overflow:ellipsis; }
+    .app::before { content:"•"; margin-right:10px; color:#3475f6; }
+    .app.online::before { color:#34a77d; }
+    .public-note { margin:9px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
+    .add-workspace { display:grid; min-height:100px; place-content:center; gap:5px; margin:0 0 8px; border-style:dashed; background:rgba(255,255,255,.78); text-align:center; }
+    .add-workspace .plus { color:#687993; font-size:21px; line-height:1; }
+    .add-workspace strong { font-size:19px; }
+    .add-workspace small { margin-top:2px; color:var(--muted); font-size:12px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
+    .grid .workspace { min-height:96px; }
+    .empty-note { padding:7px 2px; color:var(--muted); font-size:14px; }
+    .demo-note { margin:12px 2px 0; color:rgba(255,255,255,.96); font-size:14px; text-shadow:0 1px 4px rgba(0,0,0,.65); }
+    dialog { width:min(480px,calc(100vw - 36px)); padding:22px; border:1px solid #d8e2ef; border-radius:18px; color:var(--ink); background:#fff; box-shadow:0 22px 70px rgba(15,31,54,.28); }
+    dialog::backdrop { background:rgba(17,29,48,.30); backdrop-filter:blur(3px); }
+    dialog h2 { margin:0; font-size:21px; }
+    dialog p { margin:12px 0; color:#53647d; font-size:15px; line-height:1.65; }
+    .scope-box { padding:11px 13px; border:1px solid #dce5f1; border-radius:11px; background:#f7faff; font-size:14px; line-height:1.7; }
+    .scope-box strong { color:var(--danger); }
+    .dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:20px; }
+    .dialog-actions button { min-width:94px; height:36px; padding:0 12px; border-radius:9px; font-size:14px; }
+    .cancel { border:1px solid var(--line); background:#fff; color:#586981; }
+    .confirm { border:1px solid var(--danger); background:var(--danger); color:white; }
+    .toast { position:fixed; left:50%; bottom:24px; transform:translate(-50%,16px); opacity:0; pointer-events:none; padding:10px 16px; border:1px solid rgba(255,255,255,.75); border-radius:12px; background:rgba(23,36,59,.88); color:white; font-size:14px; transition:.2s ease; }
+    .toast.show { transform:translate(-50%,0); opacity:1; }
+    @media (max-width:560px) {
+      body { padding:12px 8px; }
+      .panel { padding-left:12px; padding-right:12px; }
+      .top-actions { gap:4px; }
+      .top-button { padding:0 7px; font-size:13px; }
+      .top-button.clear { width:104px; }
+      .top-button.refresh { width:96px; }
+      .top-button.hide { width:58px; }
+      .workspace-title { font-size:18px; }
+      .app { font-size:14px; }
+      .grid { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <section class="panel" aria-label="工作区公共应用与清空全部记录演示">
+      <div class="top-actions">
+        <button class="top-button clear" id="clearButton" type="button">清空所有记录</button>
+        <button class="top-button refresh" type="button">刷新工作区</button>
+        <button class="top-button hide" type="button">隐藏</button>
+      </div>
+      <nav class="filters" aria-label="显示器筛选">
+        <button class="filter active" type="button">全部</button>
+        <button class="filter" type="button">显示器 1</button>
+        <button class="filter" type="button">显示器 2</button>
+      </nav>
+      <section class="workspace public" id="publicWorkspace">
+        <h2 class="workspace-title"><span class="number">01</span><span>公共应用（工作区 1）</span><span class="badge">所有工作区可见</span></h2>
+        <div class="apps">
+          <span class="app online">ChatGPT</span>
+          <span class="app">Weixin — 微信</span>
+        </div>
+        <p class="public-note">放在工作区 1 的应用会在其他工作区保持可见；删除工作区时，其中的应用会移到这里。</p>
+      </section>
+      <section class="add-workspace" aria-label="新增工作区">
+        <span class="plus">＋</span><strong>新增工作区</strong><small>点击创建，或把窗口拖到这里</small>
+      </section>
+      <div class="grid">
+        <section class="workspace current" id="workspaceThree">
+          <h2 class="workspace-title"><span class="number">02</span><span>当前工作区（工作区 3）</span></h2>
+          <div class="apps"><span class="app">VS Code — Microsoft</span></div>
+        </section>
+        <section class="workspace" id="workspaceTwo">
+          <h2 class="workspace-title"><span class="number">03</span><span>工作区 2</span></h2>
+          <div class="apps"><span class="app">Google Chrome — WeTab</span></div>
+        </section>
+      </div>
+    </section>
+    <p class="demo-note">Demo：工作区 1 中的应用跨工作区可见。点击“清空所有记录”查看确认步骤；只影响演示数据。</p>
+  </main>
+
+  <dialog id="confirmDialog" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">清空所有工作区的应用记录？</h2>
+    <p>将移除全部工作区中的 <strong id="recordCount">4</strong> 条应用记录。</p>
+    <div class="scope-box"><strong>工作区结构会保留</strong><br>工作区名称和顺序不变。运行中的应用窗口不会关闭或最小化；清空后，公共应用区也不再保留应用记录。</div>
+    <div class="dialog-actions">
+      <button class="cancel" id="cancelButton" type="button">取消</button>
+      <button class="confirm" id="confirmButton" type="button">清空记录</button>
+    </div>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const clearButton = document.querySelector('#clearButton');
+    const dialog = document.querySelector('#confirmDialog');
+    const recordCount = document.querySelector('#recordCount');
+    const toast = document.querySelector('#toast');
+    const countRecords = () => document.querySelectorAll('.workspace .apps .app').length;
+
+    clearButton.addEventListener('click', () => {
+      recordCount.textContent = String(countRecords());
+      dialog.showModal();
+    });
+    document.querySelector('#cancelButton').addEventListener('click', () => dialog.close());
+    document.querySelector('#confirmButton').addEventListener('click', () => {
+      document.querySelectorAll('.workspace .apps').forEach((container) => {
+        container.replaceChildren();
+        const empty = document.createElement('span');
+        empty.className = 'empty-note';
+        empty.textContent = '暂无应用记录';
+        container.append(empty);
+      });
+      dialog.close();
+      toast.textContent = 'Demo：所有工作区记录已清空，运行中的窗口保持打开。';
+      toast.classList.add('show');
+      window.setTimeout(() => toast.classList.remove('show'), 2600);
+    });
+  </script>
+</body>
+</html>

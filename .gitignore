@@ -28,3 +28,4 @@ pnpm-debug.log*
 *.vc
 *Cache
 front/前端案例
+/工具/window/workspace-switcher/build-test

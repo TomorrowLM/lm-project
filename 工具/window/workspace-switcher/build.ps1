@@ -54,6 +54,12 @@ if (-not $RunTests) {
     exit 0
 }
 
+$crossDisplayTests = Join-Path $build 'WorkspaceSwitcher.CrossDisplay.Messages.Tests.exe'
+& $csc /nologo /target:exe ('/out:' + $crossDisplayTests) /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll (Join-Path $project 'tests\WorkspaceSwitcher.CrossDisplay.Messages.Tests.cs')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $crossDisplayTests $app
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $coreTests = Join-Path $build 'WorkspaceSwitcher.Core.Tests.exe'
 $appTests = Join-Path $build 'WorkspaceSwitcher.App.Tests.exe'
 & $csc /nologo /target:exe ('/out:' + $coreTests) /reference:System.dll ('/reference:' + $core) (Join-Path $project 'tests\WorkspaceSwitcher.Core.Tests.cs')

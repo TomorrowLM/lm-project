@@ -11,7 +11,7 @@ namespace WorkspaceSwitcher.Core
     {
         public static bool ShouldHide(int windowWorkspaceId, int activeWorkspaceId)
         {
-            return windowWorkspaceId != activeWorkspaceId;
+            return windowWorkspaceId != activeWorkspaceId && windowWorkspaceId != 1;
         }
     }
 
@@ -19,7 +19,10 @@ namespace WorkspaceSwitcher.Core
     {
         public static bool ShouldSwitchToWorkspace(int activeWorkspaceId, int activatedWindowWorkspaceId, bool isProgrammaticActivation)
         {
-            return !isProgrammaticActivation && activatedWindowWorkspaceId != 0 && activatedWindowWorkspaceId != activeWorkspaceId;
+            return !isProgrammaticActivation
+                && activatedWindowWorkspaceId != 0
+                && activatedWindowWorkspaceId != 1
+                && activatedWindowWorkspaceId != activeWorkspaceId;
         }
 
         public static bool ShouldProcessWindowEvent(long eventWindowHandle, long foregroundWindowHandle)
