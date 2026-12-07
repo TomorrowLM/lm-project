@@ -7,7 +7,9 @@ let syncRequestSequence = 0;
 let syncRequestTimeout = null;
 const SYNC_REQUEST_TIMEOUT_MS = 25000;
 let formattingBold = false;
+let deletingSelection = false;
 let contextMenu = null;
+let imagePreviewDialog = null;
 let selectedChangeIndex = -1;
 let lastToolbarToggleAt = 0;
 let previewScrollPersistenceTimer = null;
@@ -425,6 +427,92 @@ function setStatus(text, isError = false) {
 function hideContextMenu() {
   contextMenu?.remove();
   contextMenu = null;
+}
+
+function closeImagePreview() {
+  if (!imagePreviewDialog) return;
+  const { dialog, trigger, previousOverflow } = imagePreviewDialog;
+  imagePreviewDialog = null;
+  dialog.remove();
+  document.body.style.overflow = previousOverflow;
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+}
+
+function openImagePreview(sourceImage) {
+  if (!sourceImage?.src) return;
+  hideContextMenu();
+  if (imagePreviewDialog) closeImagePreview();
+
+  const dialog = document.createElement("div");
+  dialog.className = "lm-md-image-preview";
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("aria-label", `图片预览：${sourceImage.alt || "图片"}`);
+
+  const stage = document.createElement("div");
+  stage.className = "lm-md-image-preview-stage";
+  const image = document.createElement("img");
+  image.src = sourceImage.currentSrc || sourceImage.src;
+  image.alt = sourceImage.alt || "图片预览";
+  stage.append(image);
+  stage.addEventListener("click", (event) => {
+    if (event.target === stage) closeImagePreview();
+  });
+
+  const toolbar = document.createElement("div");
+  toolbar.className = "lm-md-image-preview-toolbar";
+  const zoomLabel = document.createElement("span");
+  zoomLabel.className = "lm-md-image-preview-zoom";
+  zoomLabel.setAttribute("aria-live", "polite");
+  let scale = 1;
+  const updateSize = () => {
+    if (!image.naturalWidth || !image.naturalHeight) return;
+    image.style.width = `${Math.max(1, Math.round(image.naturalWidth * scale))}px`;
+    image.style.height = `${Math.max(1, Math.round(image.naturalHeight * scale))}px`;
+    zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+  };
+  const fitToWindow = () => {
+    if (!image.naturalWidth || !image.naturalHeight) return;
+    const maxWidth = Math.max(120, window.innerWidth - 64);
+    const maxHeight = Math.max(120, window.innerHeight - 132);
+    scale = Math.min(1, maxWidth / image.naturalWidth, maxHeight / image.naturalHeight);
+    updateSize();
+  };
+  const addControl = (label, ariaLabel, action) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lm-md-image-preview-control";
+    button.textContent = label;
+    button.setAttribute("aria-label", ariaLabel);
+    button.addEventListener("click", action);
+    toolbar.append(button);
+  };
+  addControl("−", "缩小图片", () => { scale = Math.max(0.1, scale / 1.2); updateSize(); });
+  toolbar.append(zoomLabel);
+  addControl("＋", "放大图片", () => { scale = Math.min(5, scale * 1.2); updateSize(); });
+  addControl("适应", "适应窗口", fitToWindow);
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "lm-md-image-preview-close";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", "关闭图片预览");
+  closeButton.addEventListener("click", closeImagePreview);
+
+  dialog.append(stage, toolbar, closeButton);
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) closeImagePreview();
+  });
+  image.addEventListener("load", fitToWindow, { once: true });
+  imagePreviewDialog = {
+    dialog,
+    trigger: sourceImage,
+    previousOverflow: document.body.style.overflow,
+  };
+  document.body.style.overflow = "hidden";
+  document.body.append(dialog);
+  if (image.complete) fitToWindow();
+  closeButton.focus();
 }
 
 function sectionNodes(heading) {
@@ -2024,6 +2112,19 @@ function boldSelected() {
   vscode.postMessage({ type: "formatSelectionBold", segments });
 }
 
+function deleteSelected() {
+  selected = combinedSelection();
+  const segments = Array.isArray(selected?.segments)
+    ? selected.segments.filter((segment) => segment?.text)
+    : [];
+  if (!segments.length || deletingSelection) return;
+
+  hideContextMenu();
+  deletingSelection = true;
+  setStatus("正在删除所选内容…");
+  vscode.postMessage({ type: "deleteSelection", segments });
+}
+
 function locateSelectionInSource() {
   selected = combinedSelection();
   if (!selected) return;
@@ -2188,6 +2289,11 @@ document.addEventListener("contextmenu", (event) => {
   boldItem.dataset.action = "bold";
   boldItem.setAttribute("role", "menuitem");
   boldItem.textContent = "加粗";
+  const deleteItem = document.createElement("button");
+  deleteItem.type = "button";
+  deleteItem.dataset.action = "delete";
+  deleteItem.setAttribute("role", "menuitem");
+  deleteItem.textContent = "删除所选范围";
   const syncItem = document.createElement("button");
   syncItem.type = "button";
   syncItem.dataset.action = "sync";
@@ -2214,6 +2320,8 @@ document.addEventListener("contextmenu", (event) => {
       void copySelected();
     } else if (item.dataset.action === "bold") {
       boldSelected();
+    } else if (item.dataset.action === "delete") {
+      deleteSelected();
     } else if (item.dataset.action === "source") {
       locateSelectionInSource();
     } else if (item.dataset.action === "sync-dsh") {
@@ -2228,7 +2336,7 @@ document.addEventListener("contextmenu", (event) => {
       activateMenuItem(itemEvent);
     }
   });
-  contextMenu.append(boldItem, copyItem, syncItem, syncDshItem, sourceItem);
+  contextMenu.append(boldItem, deleteItem, copyItem, syncItem, syncDshItem, sourceItem);
   document.body.append(contextMenu);
   const left = Math.min(event.clientX, window.innerWidth - contextMenu.offsetWidth - 8);
   const top = Math.min(event.clientY, window.innerHeight - contextMenu.offsetHeight - 8);
@@ -2238,17 +2346,36 @@ document.addEventListener("contextmenu", (event) => {
 });
 
 document.addEventListener("click", (event) => {
-  if (contextMenu && !contextMenu.contains(elementForNode(event.target))) {
+  const target = elementForNode(event.target);
+  const image = target?.closest?.("article img[data-md-image-source]");
+  if (image) {
+    event.preventDefault();
+    event.stopPropagation();
+    openImagePreview(image);
+    return;
+  }
+  if (contextMenu && !contextMenu.contains(target)) {
     hideContextMenu();
   }
 });
 document.addEventListener("keydown", (event) => {
+  if (imagePreviewDialog && event.key === "Escape") {
+    event.preventDefault();
+    closeImagePreview();
+    return;
+  }
+  const target = elementForNode(event.target);
+  const image = target?.closest?.("article img[data-md-image-source]");
+  if (image && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    openImagePreview(image);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f" && !event.isComposing) {
     event.preventDefault();
     event.stopPropagation();
     toggleToolbarVisibility();
   }
-  const target = elementForNode(event.target);
   const isEditable = target?.closest?.("input, textarea, select, [contenteditable='true']");
   if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey &&
       event.key.toLowerCase() === "h" && !event.isComposing && !event.repeat && !isEditable) {
@@ -2316,6 +2443,14 @@ window.addEventListener("message", (event) => {
   if (event.data?.type === "boldFormatFailed") {
     formattingBold = false;
     setStatus(`加粗失败：${event.data.message}`, true);
+  }
+  if (event.data?.type === "deleteSelectionCompleted") {
+    deletingSelection = false;
+    setStatus("已删除所选范围，可使用 Ctrl+Z 撤销");
+  }
+  if (event.data?.type === "deleteSelectionFailed") {
+    deletingSelection = false;
+    setStatus(`删除失败：${event.data.message}`, true);
   }
   if (event.data?.type === "sourceReviewCompleted") {
     setStatus("已在源码编辑器中定位，可使用 Copilot 原生控件审阅");

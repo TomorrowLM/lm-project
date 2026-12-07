@@ -60,6 +60,20 @@ function normalizeBoldSegments(message) {
   return segments.length > 0 ? segments : null;
 }
 
+function normalizeDeleteSegments(message) {
+  if (message?.type !== "deleteSelection" || !Array.isArray(message.segments)) return null;
+  const segments = [];
+  for (const segment of message.segments) {
+    const text = String(segment?.text || "").trim();
+    const startLine = Number(segment?.startLine);
+    const endLine = Number(segment?.endLine);
+    if (!text || !Number.isInteger(startLine) || !Number.isInteger(endLine) ||
+        startLine < 1 || endLine < startLine) return null;
+    segments.push({ text, startLine, endLine });
+  }
+  return segments.length ? segments : null;
+}
+
 function normalizeSourceReview(message) {
   if (!message || message.type !== "openSourceReview") return null;
   const startLine = Number(message.startLine);
@@ -78,6 +92,7 @@ function createPreviewMessageHandler(
   onPreviewStateChanged,
   onRefreshChangeHistory,
   onFormatBold,
+  onDeleteSelection,
   previewActions,
 ) {
   return async (message) => {
@@ -159,6 +174,21 @@ function createPreviewMessageHandler(
       return;
     }
 
+    const deleteSegments = normalizeDeleteSegments(message);
+    if (deleteSegments) {
+      try {
+        if (typeof onDeleteSelection !== "function") throw new Error("删除操作不可用");
+        await onDeleteSelection(documentUri, deleteSegments);
+        await webview.postMessage({ type: "deleteSelectionCompleted" });
+      } catch (error) {
+        await webview.postMessage({
+          type: "deleteSelectionFailed",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+      return;
+    }
+
     const sourceReview = normalizeSourceReview(message);
     if (sourceReview) {
       try {
@@ -220,8 +250,10 @@ function createMarkdownPreviewPanel(
   previewStateStore,
   changeHistoryStore,
   onFormatBold,
+  onDeleteSelection,
   outlineView,
   previewActions,
+  panelOptions,
 ) {
   const vscode = require("vscode");
   return new MarkdownPreviewPanel(
@@ -235,8 +267,10 @@ function createMarkdownPreviewPanel(
     previewStateStore,
     changeHistoryStore,
     onFormatBold,
+    onDeleteSelection,
     outlineView,
     previewActions,
+    panelOptions,
   );
 }
 
@@ -321,8 +355,10 @@ class MarkdownPreviewPanel {
     previewStateStore,
     changeHistoryStore,
     onFormatBold,
+    onDeleteSelection,
     outlineView,
     previewActions,
+    panelOptions = {},
   ) {
     this.vscode = vscode;
     this.extensionUri = extensionUri;
@@ -332,6 +368,7 @@ class MarkdownPreviewPanel {
     this.previewStateStore = previewStateStore;
     this.changeHistoryStore = changeHistoryStore;
     this.onFormatBold = onFormatBold;
+    this.onDeleteSelection = onDeleteSelection;
     this.outlineView = outlineView;
     this.previewActions = previewActions;
     this.outlineKey = `standalone:${document.uri.toString()}`;
@@ -345,7 +382,9 @@ class MarkdownPreviewPanel {
     this.panel = vscode.window.createWebviewPanel(
       "lmMdPreview",
       `Preview: ${vscode.workspace.asRelativePath(document.uri)}`,
-      vscode.ViewColumn.Beside,
+      panelOptions.preserveFocus
+        ? { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true }
+        : vscode.ViewColumn.Beside,
       {
         enableScripts: true,
         retainContextWhenHidden: true,
@@ -435,6 +474,7 @@ class MarkdownPreviewPanel {
           });
         },
         this.onFormatBold,
+        this.onDeleteSelection,
         this.previewActions,
       ),
       null,
@@ -540,9 +580,9 @@ class MarkdownPreviewPanel {
     });
   }
 
-  async revealSourceLine(line) {
+  async revealSourceLine(line, { preserveFocus = false } = {}) {
     if (!Number.isInteger(line) || line < 1 || this.disposed) return false;
-    this.panel.reveal(this.panel.viewColumn, false);
+    this.panel.reveal(this.panel.viewColumn, preserveFocus);
     this.pendingRevealLine = line;
     await this.flushPendingRevealLine();
     return true;
@@ -863,6 +903,16 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
     body.lm-md-light .lm-md-mermaid-viewport svg foreignObject strong, body.lm-md-light .lm-md-mermaid-viewport svg foreignObject b { color: #8a4600 !important; font-weight: 800 !important; }
     .lm-md-mermaid-error { color: var(--vscode-errorForeground); font-size: 12px; }
     article img { max-width: 100%; height: auto; border-radius: 3px; }
+    article img[data-md-image-source] { cursor: zoom-in; }
+    article img[data-md-image-source]:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+    .lm-md-image-preview { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, .88); color: #fff; }
+    .lm-md-image-preview-stage { display: flex; align-items: safe center; justify-content: safe center; width: 100vw; height: 100vh; overflow: auto; box-sizing: border-box; padding: 62px 20px 78px; }
+    .lm-md-image-preview-stage img { display: block; max-width: none; max-height: none; object-fit: contain; border-radius: 2px; box-shadow: 0 8px 32px rgba(0, 0, 0, .5); }
+    .lm-md-image-preview-toolbar { position: fixed; z-index: 1; bottom: 18px; left: 50%; display: flex; align-items: center; gap: 8px; transform: translateX(-50%); padding: 7px 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 8px; background: rgba(28, 32, 37, .96); box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+    .lm-md-image-preview-control { min-width: 34px; padding: 4px 9px; color: inherit; background: transparent; border: 1px solid rgba(255,255,255,.2); border-radius: 5px; }
+    .lm-md-image-preview-control:hover, .lm-md-image-preview-close:hover { background: rgba(255,255,255,.14); }
+    .lm-md-image-preview-zoom { min-width: 48px; text-align: center; font-size: 12px; }
+    .lm-md-image-preview-close { position: fixed; z-index: 2; top: 14px; right: 18px; width: 38px; height: 38px; padding: 0; color: #fff; font-size: 26px; line-height: 1; background: rgba(28,32,37,.84); border: 1px solid rgba(255,255,255,.2); border-radius: 50%; }
     article > *:not(.lm-md-mermaid) { content-visibility: auto; contain-intrinsic-size: auto 56px; }
     code { font-family: var(--vscode-editor-font-family); }
     article blockquote { margin: 14px 0; padding: 9px 14px; border-left: 3px solid var(--vscode-textBlockQuote-border); color: var(--vscode-textBlockQuote-foreground); background: color-mix(in srgb, var(--vscode-textBlockQuote-border) 7%, transparent); }

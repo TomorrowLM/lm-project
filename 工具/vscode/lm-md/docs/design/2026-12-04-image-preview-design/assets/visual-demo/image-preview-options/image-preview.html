@@ -1,0 +1,69 @@
+<h2>点击图片后，预览应如何出现？</h2>
+<p class="subtitle">选择一种交互方式。示意图对应 LM Markdown 的深色预览界面。</p>
+
+<style>
+  .cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  .card { min-width:0; cursor:pointer; }
+  .card-image { min-height:300px; padding:12px; background:#111820; }
+  .card-body { min-height:130px; }
+  .mock-window { height:274px; overflow:hidden; border:1px solid #45515c; border-radius:8px; background:#16191d; color:#d5dbe2; font:12px/1.45 'Segoe UI',sans-serif; }
+  .mock-top { display:flex; align-items:center; gap:7px; height:27px; padding:0 9px; border-bottom:1px solid #39434c; color:#a8b3bf; }
+  .dot { width:7px; height:7px; border-radius:50%; background:#68849c; }
+  .mock-article { padding:18px 16px; }
+  .mock-line { height:7px; margin:9px 0; border-radius:5px; background:#56616b; opacity:.65; }
+  .mock-line.short { width:58%; }
+  .mock-picture { position:relative; width:64%; height:86px; margin:14px auto; overflow:hidden; border-radius:5px; background:linear-gradient(160deg,#8ab5c2 0 38%,#d9c7a1 39% 54%,#607c67 55% 100%); }
+  .mock-picture:before { content:""; position:absolute; left:18%; bottom:-28px; width:110px; height:95px; background:#536b66; transform:rotate(37deg); }
+  .mock-picture:after { content:""; position:absolute; right:16%; bottom:-35px; width:130px; height:105px; background:#354c48; transform:rotate(-38deg); }
+  .modal-screen { position:absolute; inset:28px 0 0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.78); }
+  .modal-picture { position:relative; width:78%; height:170px; overflow:hidden; border:1px solid #8998a5; border-radius:5px; background:linear-gradient(160deg,#8ab5c2 0 38%,#d9c7a1 39% 54%,#607c67 55% 100%); box-shadow:0 8px 28px #0009; }
+  .modal-picture:before,.modal-picture:after { content:""; position:absolute; bottom:-48px; width:220px; height:170px; background:#536b66; transform:rotate(37deg); }
+  .modal-picture:before { left:10%; }
+  .modal-picture:after { right:-4%; background:#354c48; transform:rotate(-38deg); }
+  .modal-tools { position:absolute; z-index:1; bottom:8px; left:50%; transform:translateX(-50%); padding:4px 9px; border:1px solid #60666d; border-radius:16px; background:#20252b; color:#eee; white-space:nowrap; }
+  .close-mark { position:absolute; z-index:2; top:9px; right:12px; color:white; font-size:19px; }
+  .tab-strip { display:flex; gap:5px; padding:5px 8px; background:#22272d; color:#9da9b4; }
+  .tab-strip span { padding:4px 8px; border-radius:4px; background:#38424b; }
+  .tab-strip .active { color:#fff; background:#526c80; }
+  .expanded-picture { position:relative; width:100%; height:180px; margin:14px 0; overflow:hidden; border-radius:4px; background:linear-gradient(160deg,#8ab5c2 0 38%,#d9c7a1 39% 54%,#607c67 55% 100%); }
+  .expanded-picture:before,.expanded-picture:after { content:""; position:absolute; bottom:-50px; width:220px; height:170px; background:#536b66; transform:rotate(37deg); }
+  .expanded-picture:before { left:10%; }
+  .expanded-picture:after { right:8%; background:#354c48; transform:rotate(-38deg); }
+  .expand-tools { display:flex; justify-content:center; gap:8px; margin-top:5px; color:#aab8c4; }
+  @media(max-width:900px) { .cards { grid-template-columns:1fr; } .card-image { min-height:270px; } }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="overlay" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mock-window">
+        <div class="mock-top"><i class="dot"></i> LM Markdown Preview</div>
+        <div class="mock-article"><div class="mock-line short"></div><div class="mock-picture"></div><div class="mock-line"></div>
+          <div class="modal-screen"><span class="close-mark">×</span><div class="modal-picture"><span class="modal-tools">−　100%　＋　适应</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>A · 遮罩层放大</h3><p>在当前预览上方打开大图；点击背景、关闭按钮或按 Esc 返回原文。可以加缩放和适应窗口。</p></div>
+  </div>
+
+  <div class="card" data-choice="tab" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mock-window">
+        <div class="tab-strip"><span>README.md</span><span class="active">image.png　×</span></div>
+        <div class="mock-top">图片预览　　−　100%　＋</div>
+        <div style="display:grid;place-items:center;height:205px;padding:10px"><div class="modal-picture" style="width:85%;height:170px"></div></div>
+      </div>
+    </div>
+    <div class="card-body"><h3>B · 单独预览页</h3><p>图片在新标签或独立页面打开，可利用更大的空间；返回文档时需要切回原标签。</p></div>
+  </div>
+
+  <div class="card" data-choice="inline" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="mock-window">
+        <div class="mock-top"><i class="dot"></i> LM Markdown Preview</div>
+        <div class="mock-article"><div class="mock-line short"></div><div class="expanded-picture"></div><div class="expand-tools">−　100%　＋　收起</div><div class="mock-line"></div></div>
+      </div>
+    </div>
+    <div class="card-body"><h3>C · 原位展开</h3><p>图片在文档当前位置展开，不遮住上下文；长图仍可能需要滚动页面。</p></div>
+  </div>
+</div>

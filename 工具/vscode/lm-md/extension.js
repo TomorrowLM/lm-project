@@ -9,6 +9,7 @@ const { MarkdownChangeHistory } = require("./src/change-history");
 const { PreviewStateStore } = require("./src/preview-state");
 const { openSourceReview } = require("./src/source-review");
 const { applyMarkdownBold } = require("./src/markdown-bold");
+const { applyMarkdownDelete } = require("./src/markdown-delete");
 const { getDocumentUriKey } = require("./src/document-uri");
 const { MarkdownOutlineViewProvider } = require("./src/markdown-outline-view");
 const { createPreviewActions } = require("./src/preview-actions");
@@ -21,23 +22,24 @@ const {
 const CUSTOM_EDITOR_VIEW_TYPE = "lmMd.previewEditor";
 
 class PreviewManager {
-  constructor(context, onSelection, changeHistory, onSourceReview, previewStateStore, onFormatBold, outlineView, previewActions) {
+  constructor(context, onSelection, changeHistory, onSourceReview, previewStateStore, onFormatBold, onDeleteSelection, outlineView, previewActions) {
     this.context = context;
     this.onSelection = onSelection;
     this.changeHistory = changeHistory;
     this.onSourceReview = onSourceReview;
     this.previewStateStore = previewStateStore;
     this.onFormatBold = onFormatBold;
+    this.onDeleteSelection = onDeleteSelection;
     this.outlineView = outlineView;
     this.previewActions = previewActions;
     this.panels = new Map();
   }
 
-  open(document) {
+  open(document, { preserveFocus = false } = {}) {
     const key = getDocumentUriKey(document.uri);
     const existing = this.panels.get(key);
     if (existing && !existing.disposed) {
-      existing.panel.reveal(vscode.ViewColumn.Beside);
+      existing.panel.reveal(vscode.ViewColumn.Beside, preserveFocus);
       existing.update(document, this.changeHistory.get(document.uri), { immediate: true });
       return existing;
     }
@@ -52,8 +54,10 @@ class PreviewManager {
       this.previewStateStore,
       this.changeHistory,
       this.onFormatBold,
+      this.onDeleteSelection,
       this.outlineView,
       this.previewActions,
+      { preserveFocus },
     );
     this.panels.set(key, panel);
     return panel;
@@ -66,10 +70,10 @@ class PreviewManager {
     }
   }
 
-  async revealSourceLine(uri, line) {
+  async revealSourceLine(uri, line, options) {
     const panel = this.panels.get(getDocumentUriKey(uri));
     if (!panel || panel.disposed) return false;
-    await panel.revealSourceLine(line);
+    await panel.revealSourceLine(line, options);
     return true;
   }
 
@@ -96,6 +100,7 @@ function activate(context) {
     return openSourceReview(vscode, uri, range);
   };
   const formatBold = (uri, segments) => applyMarkdownBold(vscode, uri, segments);
+  const deleteSelection = (uri, segments) => applyMarkdownDelete(vscode, uri, segments);
   const previewActions = createPreviewActions(vscode, context);
   const previewManager = new PreviewManager(
     context,
@@ -104,6 +109,7 @@ function activate(context) {
     sourceReview,
     previewStateStore,
     formatBold,
+    deleteSelection,
     outlineView,
     previewActions,
   );
@@ -115,6 +121,7 @@ function activate(context) {
     sourceReview,
     previewStateStore,
     formatBold,
+    deleteSelection,
     outlineView,
     previewActions,
   );

@@ -12,7 +12,7 @@ const { getDocumentUriKey } = require("./document-uri");
 const { createCoalescedTask } = require("./coalesced-task");
 
 class MarkdownCustomEditorProvider {
-  constructor(vscode, context, onSelection, changeHistory, onSourceReview, previewStateStore, onFormatBold, outlineView, previewActions) {
+  constructor(vscode, context, onSelection, changeHistory, onSourceReview, previewStateStore, onFormatBold, onDeleteSelection, outlineView, previewActions) {
     this.vscode = vscode;
     this.context = context;
     this.onSelection = onSelection;
@@ -20,6 +20,7 @@ class MarkdownCustomEditorProvider {
     this.onSourceReview = onSourceReview;
     this.previewStateStore = previewStateStore;
     this.onFormatBold = onFormatBold;
+    this.onDeleteSelection = onDeleteSelection;
     this.outlineView = outlineView;
     this.previewActions = previewActions;
     this.disposables = new Set();
@@ -220,6 +221,7 @@ class MarkdownCustomEditorProvider {
         });
       },
       this.onFormatBold,
+      this.onDeleteSelection,
       this.previewActions,
     );
     const messageSubscription = webview.onDidReceiveMessage(messageHandler);
@@ -265,12 +267,12 @@ class MarkdownCustomEditorProvider {
     }
   }
 
-  async revealSourceLine(uri, line) {
+  async revealSourceLine(uri, line, { preserveFocus = false } = {}) {
     if (!uri || !Number.isInteger(line) || line < 1) return false;
     const record = this.previewPanels.get(getDocumentUriKey(uri));
     if (!record) return false;
 
-    record.panel.reveal(record.panel.viewColumn, false);
+    record.panel.reveal(record.panel.viewColumn, preserveFocus);
     record.pendingLine = line;
     if (!record.ready) return true;
 

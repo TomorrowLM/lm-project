@@ -151,6 +151,9 @@ function addImageSourceMetadata(tokens) {
         child.attrSet("data-md-image-index", String(imageIndex++));
         child.attrSet("data-md-start-line", String(token.map[0] + 1));
         child.attrSet("data-md-end-line", String(token.map[1]));
+        child.attrSet("role", "button");
+        child.attrSet("tabindex", "0");
+        child.attrSet("aria-label", `打开图片预览：${child.content || child.attrGet("alt") || "图片"}`);
       }
     }
     if (Array.isArray(token.children)) addImageSourceMetadata(token.children);
@@ -267,6 +270,49 @@ function maskFrontMatter(markdown) {
     .join("\n");
 }
 
+function codePointBefore(source, index) {
+  if (index < 1) return "";
+  const last = source.charCodeAt(index - 1);
+  if (last >= 0xdc00 && last <= 0xdfff && index > 1) {
+    const first = source.charCodeAt(index - 2);
+    if (first >= 0xd800 && first <= 0xdbff) return source.slice(index - 2, index);
+  }
+  return source[index - 1];
+}
+
+function codePointAt(source, index) {
+  if (index >= source.length) return "";
+  return String.fromCodePoint(source.codePointAt(index));
+}
+
+function supportCjkStrongClosing(md) {
+  const originalEmphasis = md.inline.ruler.getRules("")
+    .find((rule) => rule.name === "emphasis_tokenize");
+  if (typeof originalEmphasis !== "function") return;
+
+  md.inline.ruler.at("emphasis", (state, silent) => {
+    const markerStart = state.pos;
+    const delimiterStart = state.delimiters.length;
+    const matched = originalEmphasis(state, silent);
+    if (!matched || silent) return matched;
+
+    const addedDelimiters = state.delimiters.slice(delimiterStart);
+    if (addedDelimiters.length < 2) return matched;
+    const marker = state.src[markerStart];
+    if (marker !== "*" && marker !== "_") return matched;
+
+    const markerEnd = markerStart + addedDelimiters[0].length;
+    const previous = codePointBefore(state.src, markerStart);
+    const next = codePointAt(state.src, markerEnd);
+    const isClosingPunctuation = /[\p{Pe}\p{Pf}]/u.test(previous);
+    const isCjkLetter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(next);
+    if (isClosingPunctuation && isCjkLetter) {
+      for (const delimiter of addedDelimiters) delimiter.close = true;
+    }
+    return matched;
+  });
+}
+
 function renderMarkdownDocument(markdown, options = {}) {
   const md = new MarkdownIt({
     html: false,
@@ -280,6 +326,7 @@ function renderMarkdownDocument(markdown, options = {}) {
     delimiters: "dollars",
     katexOptions: { throwOnError: false, strict: "ignore" },
   });
+  supportCjkStrongClosing(md);
   md.renderer.rules.fence = renderFence(md);
   md.inline.ruler.before("html_inline", "safe_font_tags", parseSafeFontTag);
   md.inline.ruler.before("html_inline", "safe_image_tags", parseSafeImageTag);
@@ -290,7 +337,7 @@ function renderMarkdownDocument(markdown, options = {}) {
   md.renderer.rules.font_close = () => "</font>";
   md.renderer.rules.safe_html_image = (tokens, index) => {
     const token = tokens[index];
-    const attributes = ["src", "alt", "title", "width", "height", "style", "data-md-image-source", "data-md-image-index", "data-md-start-line", "data-md-end-line"]
+    const attributes = ["src", "alt", "title", "width", "height", "style", "role", "tabindex", "aria-label", "data-md-image-source", "data-md-image-index", "data-md-start-line", "data-md-end-line"]
       .map((name) => {
         const value = token.attrGet(name);
         return value === null ? "" : ` ${name}="${md.utils.escapeHtml(value)}"`;

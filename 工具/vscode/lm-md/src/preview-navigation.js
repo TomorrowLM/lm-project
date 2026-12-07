@@ -107,7 +107,11 @@ function createPreviewNavigationController(vscode, revealPreviewLine) {
         }
       }
 
-      return revealPreviewLine(target.uri, target.line);
+      // Selection-driven preview following must not take focus away from the
+      // source editor. VS Code's native Find widget changes the editor
+      // selection while the user types; focusing the webview here closes the
+      // widget and sends subsequent keystrokes into the document.
+      return revealPreviewLine(target.uri, target.line, { preserveFocus: true });
     },
 
     async revealActiveSelection() {
@@ -184,11 +188,12 @@ async function revealPreviewLocation(
   const documentUri = normalizeDocumentUri(uri);
   const openedCitationTab = options.openedCitationTab;
 
-  if (await customEditorProvider?.revealSourceLine?.(documentUri, line)) {
+  const revealOptions = { preserveFocus: options.preserveFocus === true };
+  if (await customEditorProvider?.revealSourceLine?.(documentUri, line, revealOptions)) {
     await closeOpenedCitationTab(vscode, openedCitationTab);
     return true;
   }
-  if (await previewManager?.revealSourceLine?.(documentUri, line)) {
+  if (await previewManager?.revealSourceLine?.(documentUri, line, revealOptions)) {
     await closeOpenedCitationTab(vscode, openedCitationTab);
     return true;
   }
@@ -203,7 +208,7 @@ async function revealPreviewLocation(
       options.suppressNextSelectionChange?.(documentUri, line);
       await vscode.window.showTextDocument(document, {
         viewColumn,
-        preserveFocus: false,
+        preserveFocus: revealOptions.preserveFocus,
         selection,
       });
       await closeOpenedCitationTab(vscode, openedCitationTab);
@@ -213,9 +218,9 @@ async function revealPreviewLocation(
 
   if (openedCitationTab) return false;
 
-  const preview = previewManager?.open(document);
+  const preview = previewManager?.open(document, revealOptions);
   if (typeof preview?.revealSourceLine !== "function") return false;
-  await preview.revealSourceLine(line);
+  await preview.revealSourceLine(line, revealOptions);
   return true;
 }
 
