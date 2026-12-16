@@ -157,17 +157,24 @@ function createPreviewMessageHandler(
       return;
     }
 
-    const boldSegments = normalizeBoldSegments(message);
-    if (boldSegments) {
+    if (message?.type === "formatSelectionBold") {
+      const boldSegments = normalizeBoldSegments(message);
+      const requestId = typeof message.requestId === "string" && message.requestId
+        ? { requestId: message.requestId }
+        : {};
       try {
+        if (!boldSegments) {
+          throw new Error("加粗请求无效或选区已失效，请重新选择文字");
+        }
         if (typeof onFormatBold !== "function") {
           throw new Error("加粗操作不可用");
         }
         await onFormatBold(documentUri, boldSegments);
-        await webview.postMessage({ type: "boldFormatCompleted" });
+        await webview.postMessage({ type: "boldFormatCompleted", ...requestId });
       } catch (error) {
         await webview.postMessage({
           type: "boldFormatFailed",
+          ...requestId,
           message: error instanceof Error ? error.message : String(error),
         });
       }
@@ -631,6 +638,7 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
   <style nonce="${nonce}">
     :root {
       color-scheme: light dark;
+      --lm-md-strong-foreground: #ffd166;
       --lm-hl-foreground: #d4d4d4;
       --lm-hl-comment: #6a9955;
       --lm-hl-keyword: #569cd6;
@@ -645,6 +653,7 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
     }
     body.lm-md-light {
       color-scheme: light;
+      --lm-md-strong-foreground: #8a4600;
       --lm-hl-foreground: #1f2328;
       --lm-hl-comment: #008000;
       --lm-hl-keyword: #0000ff;
@@ -694,6 +703,7 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
     }
     body.lm-md-dark {
       color-scheme: dark;
+      --lm-md-strong-foreground: #ffd166;
       --lm-hl-foreground: #d4d4d4;
       --lm-hl-comment: #6a9955;
       --lm-hl-keyword: #569cd6;
@@ -754,6 +764,7 @@ function buildPreviewHtml(body, cspSource, scriptUri, headings = [], options = {
     .lm-md-main article p { margin: 0 0 14px; }
     .lm-md-main article ul, .lm-md-main article ol { padding-left: 1.55em; }
     .lm-md-main article li { padding: 2px 0; }
+    .lm-md-main article :is(h1, h2, h3, h4, h5, h6, p, li, blockquote, td, th) :is(strong, b) { color: var(--lm-md-strong-foreground); }
     .lm-md-layout { display: flex; align-items: flex-start; gap: 16px; width: 100%; max-width: none; box-sizing: border-box; margin: 0; padding: 24px 0 56px 32px; }
     .lm-md-main { min-width: 0; flex: 1 1 auto; max-width: none; }
     .lm-md-toc { position: sticky; top: 18px; align-self: flex-start; flex: 0 0 clamp(260px, 24vw, 360px); width: clamp(260px, 24vw, 360px); min-width: 0; height: calc(100vh - 36px); max-height: calc(100vh - 36px); min-height: 0; overflow: hidden; order: 2; }

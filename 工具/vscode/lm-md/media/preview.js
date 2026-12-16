@@ -7,6 +7,10 @@ let syncRequestSequence = 0;
 let syncRequestTimeout = null;
 const SYNC_REQUEST_TIMEOUT_MS = 25000;
 let formattingBold = false;
+let boldRequestSequence = 0;
+let activeBoldRequestId = null;
+let boldRequestTimeout = null;
+const BOLD_REQUEST_TIMEOUT_MS = 15000;
 let deletingSelection = false;
 let contextMenu = null;
 let imagePreviewDialog = null;
@@ -153,62 +157,6 @@ function clearCurrentSelection() {
 let mermaidRenderId = 0;
 let configuredMermaidTheme = "";
 
-function autoWrapMermaidFlowchartLabels(source) {
-  const lines = source.split(/\r?\n/);
-  const diagramStart = lines.findIndex((line) => /^\s*(?:flowchart|graph)\b/i.test(line));
-  if (diagramStart < 0) return source;
-
-  const wrapLabel = (value) => {
-    let label = value.trim();
-    // Keep labels with Markdown/HTML syntax unchanged; wrapping those safely
-    // requires parsing their formatting rather than treating them as plain text.
-    if (!label || /[`<>*_~()\[\]!]/.test(label)) return null;
-    if (label.startsWith('"') && label.endsWith('"')) {
-      label = label.slice(1, -1);
-      if (label.includes('"')) return null;
-    } else if (label.includes('"')) {
-      return null;
-    }
-    const estimatedWidth = Array.from(label).reduce(
-      (width, character) => width + (/[^\u0000-\u00ff]/u.test(character) ? 16 : 8),
-      0,
-    );
-    if (estimatedWidth < 180) return null;
-    return label ? `"\`${label}\`"` : null;
-  };
-
-  return lines.map((line, index) => {
-    if (index <= diagramStart || /^\s*%%/.test(line)) return line;
-    const commentStart = line.indexOf("%%");
-    const diagramLine = commentStart < 0 ? line : line.slice(0, commentStart);
-    const comment = commentStart < 0 ? "" : line.slice(commentStart);
-    const nodeLabels = [];
-
-    // Convert only simple rectangular node labels. Leave HTML, existing Markdown
-    // strings, and labels with nested syntax untouched to preserve Mermaid meaning.
-    let adapted = diagramLine.replace(
-      /(\b[A-Za-z_][\w.-]*\s*\[)([^\[\]\r\n]+)(\])/g,
-      (match, prefix, value, suffix) => {
-        const wrapped = wrapLabel(value);
-        if (!wrapped) return match;
-        const token = `\uE000LMMDNODE${nodeLabels.length}\uE001`;
-        nodeLabels.push({ token, replacement: `${prefix}${wrapped}${suffix}` });
-        return token;
-      },
-    );
-
-    // Mermaid's pipe-style edge labels are equivalent to a quoted Markdown label.
-    adapted = adapted.replace(/-->(?:\s*)\|([^|\r\n]+)\|/g, (match, value) => {
-      const wrapped = wrapLabel(value);
-      return wrapped ? ` -- ${wrapped} -->` : match;
-    });
-    for (const { token, replacement } of nodeLabels) {
-      adapted = adapted.replace(token, replacement);
-    }
-    return adapted + comment;
-  }).join("\n");
-}
-
 function configureMermaid() {
   if (!window.mermaid?.initialize) return false;
   const theme = document.body.classList.contains("lm-md-light") ? "default" : "dark";
@@ -225,45 +173,13 @@ function configureMermaid() {
   return true;
 }
 
-function configureMermaidSource(source) {
-  const lines = String(source || "").split(/\r?\n/);
-  const hasFrontmatter = lines[0]?.trim() === "---";
-  const closingIndex = hasFrontmatter
-    ? lines.findIndex((line, index) => index > 0 && line.trim() === "---")
-    : -1;
-  const contentStart = hasFrontmatter && closingIndex >= 0 ? closingIndex + 1 : 0;
-  const diagramIndex = lines.findIndex((line, index) => index >= contentStart && line.trim() && !line.trim().startsWith("%%"));
-  if (diagramIndex < 0 || lines[diagramIndex].trim() !== "erDiagram") return source;
-
-  // Mermaid HTML labels can wrap ER fields inside narrow foreignObject cells,
-  // even when the preview has unused horizontal space. SVG text keeps labels
-  // on one line and lets the ER renderer measure each column correctly.
-  if (!hasFrontmatter) {
-    return `---\nconfig:\n  htmlLabels: false\n---\n${source}`;
-  }
-
-  if (closingIndex < 0) return source;
-  const frontmatter = lines.slice(1, closingIndex);
-  const configIndex = frontmatter.findIndex((line) => /^config\s*:\s*(?:#.*)?$/.test(line));
-  if (configIndex < 0) {
-    frontmatter.push("config:", "  htmlLabels: false");
-  } else {
-    const endIndex = frontmatter.findIndex((line, index) => index > configIndex && /^\S/.test(line));
-    const sectionEnd = endIndex < 0 ? frontmatter.length : endIndex;
-    const htmlLabelsIndex = frontmatter.findIndex((line, index) => index > configIndex && index < sectionEnd && /^\s+htmlLabels\s*:/.test(line));
-    if (htmlLabelsIndex >= 0) frontmatter[htmlLabelsIndex] = frontmatter[htmlLabelsIndex].replace(/:\s*(?:true|false)\s*(?:#.*)?$/i, ": false");
-    else frontmatter.splice(sectionEnd, 0, "  htmlLabels: false");
-  }
-  return [...lines.slice(0, 1), ...frontmatter, ...lines.slice(closingIndex)].join("\n");
-}
-
 async function renderMermaidDiagram(host) {
   const source = host.dataset.mermaidSource || "";
   if (!source || !configureMermaid()) return;
 
   try {
     const id = `lm-md-mermaid-${++mermaidRenderId}`;
-    const renderSource = configureMermaidSource(autoWrapMermaidFlowchartLabels(source));
+    const renderSource = window.lmMdMermaidSourceConfig?.configureMermaidSource(source) || source;
     let result;
     try {
       result = await window.mermaid.render(id, renderSource);
@@ -405,9 +321,14 @@ async function renderMermaidDiagrams(root = document.querySelector("article")) {
 
 function publishSelection() {
   const next = currentPreviewSelection();
-  if (!next) return;
+  if (!next) {
+    selected = null;
+    updateSelectionControls();
+    return null;
+  }
   selected = next;
   updateSelectionControls();
+  return next;
 }
 
 function renderSelectionAvailable(selection) {
@@ -2104,12 +2025,51 @@ function boldSelected() {
   const segments = Array.isArray(selected?.segments)
     ? selected.segments.filter((segment) => segment?.text)
     : [];
-  if (!segments.length || formattingBold) return;
+  if (!segments.length) {
+    setStatus("请先在预览正文中选择要加粗的文字", true);
+    return;
+  }
+  if (formattingBold) {
+    setStatus("正在处理加粗，请稍候");
+    return;
+  }
 
   hideContextMenu();
   formattingBold = true;
   setStatus("正在将选中文字加粗…");
-  vscode.postMessage({ type: "formatSelectionBold", segments });
+  const requestId = `bold-${++boldRequestSequence}`;
+  activeBoldRequestId = requestId;
+  boldRequestTimeout = window.setTimeout(() => {
+    if (!finishBoldRequest(requestId)) return;
+    setStatus("加粗失败：等待扩展回执超时，请重试。", true);
+  }, BOLD_REQUEST_TIMEOUT_MS);
+
+  try {
+    Promise.resolve(vscode.postMessage({ type: "formatSelectionBold", requestId, segments }))
+      .then((sent) => {
+        if (sent === false && finishBoldRequest(requestId)) {
+          setStatus("加粗失败：请求未送达扩展，请重试。", true);
+        }
+      })
+      .catch((error) => {
+        if (finishBoldRequest(requestId)) {
+          setStatus(`加粗失败：${error instanceof Error ? error.message : String(error)}`, true);
+        }
+      });
+  } catch (error) {
+    if (finishBoldRequest(requestId)) {
+      setStatus(`加粗失败：${error instanceof Error ? error.message : String(error)}`, true);
+    }
+  }
+}
+
+function finishBoldRequest(requestId) {
+  if (!activeBoldRequestId || (requestId && requestId !== activeBoldRequestId)) return false;
+  if (boldRequestTimeout) window.clearTimeout(boldRequestTimeout);
+  boldRequestTimeout = null;
+  activeBoldRequestId = null;
+  formattingBold = false;
+  return true;
 }
 
 function deleteSelected() {
@@ -2271,11 +2231,11 @@ document.addEventListener("contextmenu", (event) => {
     showImageContextMenu(event, image);
     return;
   }
-  publishSelection();
-  if (!selected) return;
+  hideContextMenu();
+  const previewSelection = publishSelection();
+  if (!previewSelection?.segments?.some((segment) => segment?.text)) return;
 
   event.preventDefault();
-  hideContextMenu();
   contextMenu = document.createElement("div");
   contextMenu.className = "lm-md-context-menu";
   contextMenu.setAttribute("role", "menu");
@@ -2309,13 +2269,15 @@ document.addEventListener("contextmenu", (event) => {
   sourceItem.dataset.action = "source";
   sourceItem.setAttribute("role", "menuitem");
   sourceItem.textContent = "源码定位";
+  let contextMenuActionTriggered = false;
   const activateMenuItem = (itemEvent) => {
     const item = elementForNode(itemEvent.target)?.closest?.(
       ".lm-md-context-menu button",
     );
-    if (!item) return;
+    if (!item || contextMenuActionTriggered) return;
     itemEvent.preventDefault();
     itemEvent.stopPropagation();
+    contextMenuActionTriggered = true;
     if (item.dataset.action === "copy") {
       void copySelected();
     } else if (item.dataset.action === "bold") {
@@ -2331,6 +2293,7 @@ document.addEventListener("contextmenu", (event) => {
     }
   };
   contextMenu.addEventListener("pointerdown", activateMenuItem, true);
+  contextMenu.addEventListener("click", activateMenuItem, true);
   contextMenu.addEventListener("keydown", (itemEvent) => {
     if (itemEvent.key === "Enter" || itemEvent.key === " ") {
       activateMenuItem(itemEvent);
@@ -2437,12 +2400,12 @@ window.addEventListener("message", (event) => {
     updateChangeHistory(event.data);
   }
   if (event.data?.type === "boldFormatCompleted") {
-    formattingBold = false;
-    setStatus("已将选中文字加粗");
+    if (finishBoldRequest(event.data.requestId)) setStatus("已将选中文字加粗");
   }
   if (event.data?.type === "boldFormatFailed") {
-    formattingBold = false;
-    setStatus(`加粗失败：${event.data.message}`, true);
+    if (finishBoldRequest(event.data.requestId)) {
+      setStatus(`加粗失败：${event.data.message}`, true);
+    }
   }
   if (event.data?.type === "deleteSelectionCompleted") {
     deletingSelection = false;
