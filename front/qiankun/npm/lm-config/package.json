@@ -3,31 +3,31 @@
   "version": "1.0.0",
   "description": "Shared build, lint, and TypeScript configuration for LM applications",
   "main": "./index.js",
-  "types": "./tsLint/declare/index.d.ts",
+  "types": "./tsconfig/declare/index.d.ts",
   "exports": {
     ".": {
-      "types": "./tsLint/declare/index.d.ts",
+      "types": "./tsconfig/declare/index.d.ts",
       "require": "./index.js",
       "default": "./index.js"
     },
     "./build": "./build/index.js",
     "./build/*": "./build/*",
-    "./eslint": "./lib/esLint/index.js",
-    "./eslint/*": "./lib/esLint/*.js",
-    "./tsconfig/*": "./tsLint/*",
-    "./declare/*": "./tsLint/declare/*",
-    "./declare/vue2": "./tsLint/declare/vue2.d.ts",
+    "./eslint": "./lib/eslint/index.js",
+    "./eslint/*": "./lib/eslint/*.js",
+    "./tsconfig/*": "./tsconfig/*",
+    "./declare/*": "./tsconfig/declare/*",
+    "./declare/vue2": "./tsconfig/declare/vue2.d.ts",
     "./prettier": "./prettierrc.js"
   },
   "files": [
     "build",
     "lib",
-    "tsLint",
+    "tsconfig",
     "prettierrc.js",
     "index.js"
   ],
   "scripts": {
-    "build": "rimraf lib && tsc -p tsconfig.json && cpx \"tsLint/**\" lib/tsLint"
+    "build": "rimraf lib && tsc -p tsconfig.json"
   },
   "author": "liming",
   "license": "MIT",
@@ -74,7 +74,6 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.3",
-    "cpx": "^1.5.0",
     "rimraf": "^5.0.5",
     "typescript": "^5.1.6"
   }

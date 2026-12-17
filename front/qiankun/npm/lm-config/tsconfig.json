@@ -12,6 +12,6 @@
     "forceConsistentCasingInFileNames": true,
     "allowJs": true
   },
-  "include": ["esLint/**/*.ts"],
+  "include": ["eslint/**/*.ts"],
   "exclude": ["lib"]
 }

@@ -2,6 +2,13 @@
 
 LM 应用共用的工程配置包，包含构建器、ESLint/Prettier 配置、TypeScript 配置和全局类型声明。
 
+## 目录约定
+
+- `build/`：Node.js 构建工具实现。
+- `eslint/`：ESLint 配置源文件，构建到 `lib/eslint/`。
+- `tsconfig/`：共享 TypeScript 配置和全局类型声明，直接由包导出。
+- `lib/`：生成的 ESLint JavaScript 文件，不手工维护。
+
 ## 入口
 
 - `@lm/config/build`：Webpack、Vue CLI 和 Vite 构建配置。

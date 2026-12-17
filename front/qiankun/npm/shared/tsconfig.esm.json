@@ -26,14 +26,13 @@
       ]
     },
     "types": [
-      "vue",
-      "node"
+      "node",
+      "webpack-env"
     ],
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx",
-    "src/types/*.d.ts"
+    "src/**/*.tsx"
   ],
   "exclude": [
     "node_modules",

@@ -1,10 +1,8 @@
 /*
  * 统一控制微前端子应用的资源加载路径
  * - 导出可复用函数供其他场景调用
- * - 默认执行一次，保证副作用与旧实现一致
  */
 export function applyQiankunPublicPath(customPublicPath) {
-  console.log('[qiankun] applyQiankunPublicPath', customPublicPath, window.__INJECTED_PUBLIC_PATH_BY_QIANKUN__);
   const injectedPath =
     customPublicPath ||
     (typeof window !== 'undefined' ? window.__INJECTED_PUBLIC_PATH_BY_QIANKUN__ : undefined);

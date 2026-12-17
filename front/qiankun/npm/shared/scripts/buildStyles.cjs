@@ -1,10 +1,8 @@
-// 将styles文件复制到shared/lib/styles目录下
-// scripts/buildStyles.cjs
+// Copy runtime assets from src/assets to lib/assets.
 const fs = require('fs');
 const path = require('path');
 
-const srcDir = path.resolve(__dirname, '../src/assests');
-const dependenciesDir = path.resolve(__dirname, '../lib/assets');
+const srcDir = path.resolve(__dirname, '../src/assets');
 const destDir = path.resolve(__dirname, '../lib/assets');
 
 function copyRecursive(src, dest) {
@@ -21,6 +19,5 @@ function copyRecursive(src, dest) {
 }
 
 copyRecursive(srcDir, destDir);
-copyRecursive(dependenciesDir, destDir);
-console.log(`Styles copied from ${srcDir} to ${destDir}`);
+console.log(`Assets copied from ${srcDir} to ${destDir}`);
 

@@ -1,6 +1,6 @@
 'use strict';
 
 const { buildConfig } = require('./build');
-const { esLint } = require('./lib/esLint');
+const { eslint } = require('./lib/eslint');
 
-module.exports = { buildConfig, esLint };
+module.exports = { buildConfig, eslint };

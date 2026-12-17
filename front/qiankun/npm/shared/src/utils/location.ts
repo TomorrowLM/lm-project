@@ -1,6 +1,17 @@
 import { getDeviceEnv } from "./getDeviceEnv";
 // import { getJsconfig, getJsconfigQw } from "@/services/weixin";
 import axios from "axios";
+
+declare const wx: {
+  config(options: Record<string, unknown>): void;
+  ready(callback: () => void): void;
+  getLocation(options: {
+    type: "gcj02" | "wgs84";
+    success(location: { latitude: number; longitude: number; [key: string]: any }): void;
+    fail(error: unknown): void;
+  }): void;
+  error(callback: (error: unknown) => void): void;
+};
 interface LocationInfo {
   coords: {
     latitude: number; // 纬度

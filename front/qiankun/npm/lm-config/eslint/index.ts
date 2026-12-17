@@ -1,4 +1,4 @@
-const esLint = {
+const eslint = {
   js: require('./javascript'),
   ts: require('./typescript'),
   react: require('./react'),
@@ -7,5 +7,5 @@ const esLint = {
 }
 
 module.exports = {
-  esLint
+  eslint
 }

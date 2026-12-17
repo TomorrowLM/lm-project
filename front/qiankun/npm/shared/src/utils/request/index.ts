@@ -19,6 +19,15 @@ import axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 import type { ApiResponse } from './types';
+
+declare const GLOBAL_INFO: {
+  IS_PROD: boolean;
+  APP_PROXY_API?: string;
+  APP_ROUTER_BASE?: string;
+  IS_QIANKUN?: boolean;
+  APP_ROUTER_BASE_QIANKUN?: string;
+  [key: string]: any;
+};
 // ==================== 类型定义 ====================
 type MessageProviderInstance = {
   add?: (opts: any) => any;
