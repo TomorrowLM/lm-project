@@ -1,6 +1,7 @@
 import baseConfig from './.env.js';
 export default {
   ...baseConfig,
+  APP_BASE_API: 'http://127.0.0.1:3600/',
   APP_ENV: "local.qiankun",
   IS_PROD: false,
   IS_QIANKUN: true,

@@ -80,7 +80,7 @@ module.exports = function devServer(GLOBAL_INFO) {
       //配置dev-server命令参数的第二种形式
       // "dev": "webpack-dev-server --open --port 3000 --contentBase src --hot"
       open: true, //自动打开浏览器
-      port: 8004,
+      port: APP_PORT,
       hot: true,
       proxy: {
         [APP_PROXY_API]: {

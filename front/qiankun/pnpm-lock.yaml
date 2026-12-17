@@ -598,7 +598,7 @@ importers:
         version: 5.10.0
       webpackbar:
         specifier: ^5.0.0-3
-        version: 5.0.2(webpack@5.105.3)
+        version: 5.0.2(webpack-cli@4.10.0)(webpack-dev-server@4.15.2)(webpack@5.105.3)
 
   packages/vue-demo-mobile:
     dependencies:
@@ -27170,13 +27170,16 @@ snapshots:
       - uglify-js
       - webpack-dev-server
 
-  webpackbar@5.0.2(webpack@5.105.3):
+  webpackbar@5.0.2(webpack-cli@4.10.0)(webpack-dev-server@4.15.2)(webpack@5.105.3):
     dependencies:
       chalk: 4.1.2
       consola: 2.15.3
       pretty-time: 1.1.0
       std-env: 3.10.0
       webpack: 5.105.3(esbuild@0.21.5)(webpack-cli@4.10.0)(webpack-dev-server@4.15.2)
+    transitivePeerDependencies:
+      - webpack-cli
+      - webpack-dev-server
 
   websocket-driver@0.7.4:
     dependencies:
