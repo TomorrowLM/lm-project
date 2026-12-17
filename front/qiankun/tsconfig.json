@@ -1,6 +1,7 @@
 {
-  "extends": "@lm/lint/tsLint/tsconfig.base.json",
+  "extends": "@lm/config/tsconfig/tsconfig.base.json",
   "compilerOptions": {
+    "baseUrl": ".",
     "paths": {
       "@root": [
         "./"

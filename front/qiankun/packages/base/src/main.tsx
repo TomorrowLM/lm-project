@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { router } from "./router/index.js";
+import { router } from "./router/index.jsx";
 import { RouterProvider } from "react-router-dom";
 import { registerMicroApps, start } from "qiankun";
 import { AppInit } from '@lm/shared';
@@ -28,7 +28,7 @@ registerMicroApps(
     },
     {
       name: "vue3",
-      entry: isDev ? "//localhost:8003" : '/qiankun/child/vue3',//配置微应用访问入口,注意微应用的 entry 路径最后面的 / 不可省略，否则 publicPath 会设置错误
+      entry: isDev ? "//localhost:8003" : '/qiankun/child/vue3/',//配置微应用访问入口,注意微应用的 entry 路径最后面的 / 不可省略，否则 publicPath 会设置错误
       container: "#vue3-container", // 微应用的容器节点的选择器
       activeRule: "/qiankun/vue3",// 微应用的激活规则
       activeWhen: location => location.pathname.startsWith('/qiankun/vue3'),

@@ -1,5 +1,5 @@
 {
-  // "extends": "@lm/lint/tsLint/tsconfig.vue2.json",
+  // "extends": "@lm/config/tsconfig/tsconfig.vue2.json",
   "compilerOptions": {
     "baseUrl": ".",
     "experimentalDecorators": true,

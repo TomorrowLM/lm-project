@@ -29,8 +29,7 @@
     "vuex": "^3.6.2"
   },
   "devDependencies": {
-    "@lm/cli": "workspace:^",
-    "@lm/lint": "workspace:^",
+    "@lm/config": "workspace:^",
     "@lm/shared": "workspace:^",
     "@vue/cli-plugin-babel": "~5.0.0",
     "@vue/cli-plugin-pwa": "~5.0.0",

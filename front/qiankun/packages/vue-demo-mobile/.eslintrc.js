@@ -5,7 +5,7 @@ module.exports = {
     node: true
   },
   extends: [
-    'plugin:@lm/lint/lib/esLint/vue'
+    require.resolve('@lm/config/eslint/vue')
   ],
   parserOptions: {
     parser: 'babel-eslint'

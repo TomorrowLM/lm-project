@@ -96,7 +96,7 @@ const createConfig = (input, output, isBrowser = false) => ({
 
 /**
  * Rollup 配置数组
- * 包含两种构建配置：浏览器 ESM 和 Node.js CommonJS
+ * 只构建浏览器运行时 ESM；构建器由 @lm/config 维护
  */
 const configs = [
   // 浏览器 ESM 构建配置
@@ -113,16 +113,6 @@ const configs = [
     exports: 'named',                   // 具名导出形式输出，消除 Rollup 警告
   }, true),                 // 指定为浏览器环境
 
-  // Node.js CommonJS 构建（仅为 build 相关脚本生成 CJS 输出）
-  createConfig('src/build/index.js', { // 仅打包 build 目录为 CJS
-    dir: 'lib/cjs',                    // 输出目录
-    format: 'cjs',                     // 输出格式：CommonJS
-    preserveModules: true,
-    preserveModulesRoot: 'src',
-    // 使用 named 导出，避免消费方通过 chunk.default 访问默认导出
-    exports: 'auto',               // 以具名导出形式输出，消除 Rollup 警告
-    interop: 'auto'        // 自动处理默认导出的互操作
-  }),
 ]
 
 // 导出配置数组，Rollup 将处理每个配置项

@@ -1,0 +1,81 @@
+{
+  "name": "@lm/config",
+  "version": "1.0.0",
+  "description": "Shared build, lint, and TypeScript configuration for LM applications",
+  "main": "./index.js",
+  "types": "./tsLint/declare/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./tsLint/declare/index.d.ts",
+      "require": "./index.js",
+      "default": "./index.js"
+    },
+    "./build": "./build/index.js",
+    "./build/*": "./build/*",
+    "./eslint": "./lib/esLint/index.js",
+    "./eslint/*": "./lib/esLint/*.js",
+    "./tsconfig/*": "./tsLint/*",
+    "./declare/*": "./tsLint/declare/*",
+    "./declare/vue2": "./tsLint/declare/vue2.d.ts",
+    "./prettier": "./prettierrc.js"
+  },
+  "files": [
+    "build",
+    "lib",
+    "tsLint",
+    "prettierrc.js",
+    "index.js"
+  ],
+  "scripts": {
+    "build": "rimraf lib && tsc -p tsconfig.json && cpx \"tsLint/**\" lib/tsLint"
+  },
+  "author": "liming",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@babel/eslint-parser": "^7.13.14",
+    "@typescript-eslint/eslint-plugin": "5.43.0",
+    "@typescript-eslint/parser": "^5.30.0",
+    "@vue/eslint-config-prettier": "^7.0.0",
+    "@vue/eslint-config-typescript": "^11.0.0",
+    "@vitejs/plugin-vue": "^5.0.4",
+    "@vitejs/plugin-vue-jsx": "^3.1.0",
+    "eslint": "~8.22.0",
+    "eslint-config-prettier": "^8.5.0",
+    "eslint-config-standard": "^17.0.0",
+    "eslint-config-standard-jsx": "^11.0.0",
+    "eslint-config-standard-react": "^11.0.1",
+    "eslint-define-config": "^1.7.0",
+    "eslint-plugin-import": "^2.22.1",
+    "eslint-plugin-jsonc": "^2.3.0",
+    "eslint-plugin-markdown": "^3.0.0",
+    "eslint-plugin-n": "^15.1.0",
+    "eslint-plugin-prettier": "^4.1.0",
+    "eslint-plugin-prettier-vue": "^4.2.0",
+    "eslint-plugin-promise": "^6.0.0",
+    "eslint-plugin-react": "^7.21.5",
+    "eslint-plugin-react-hooks": "^4.2.0",
+    "eslint-plugin-unicorn": "^42.0.0",
+    "eslint-plugin-vue": "^9.3.0",
+    "jsonc-eslint-parser": "^2.1.0",
+    "picocolors": "^1.1.1",
+    "prettier": "^2.7.1",
+    "webpack-bundle-analyzer": "^4.10.2",
+    "rollup-plugin-visualizer": "^5.12.0",
+    "unplugin-auto-import": "^19.0.0",
+    "unplugin-icons": "^22.0.0",
+    "unplugin-vue-components": "^28.0.0",
+    "vite": "^4.1.4",
+    "vite-plugin-node-polyfills": "^0.22.0",
+    "vite-plugin-qiankun": "^1.0.15",
+    "yaml-eslint-parser": "^1.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.3",
+    "cpx": "^1.5.0",
+    "rimraf": "^5.0.5",
+    "typescript": "^5.1.6"
+  }
+}

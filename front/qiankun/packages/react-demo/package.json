@@ -54,7 +54,7 @@
     "@antv/data-set": "^0.11.8",
     "@antv/g2": "^4.1.35",
     "@antv/l7": "^2.6.22",
-    "@lm/lint": "workspace:*",
+    "@lm/config": "workspace:*",
     "@lm/shared": "workspace:*",
     "@tuyeye/cron": "^1.0.0",
     "ahooks": "^3.9.5",

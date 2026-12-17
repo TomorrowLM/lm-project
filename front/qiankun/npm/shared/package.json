@@ -1,20 +1,15 @@
 {
   "name": "@lm/shared",
   "version": "1.0.0",
-  "main": "./lib/cjs/build/index.js",
+  "main": "./lib/esm/index.js",
   "module": "./lib/esm/index.js",
   "types": "./lib/esm/types/index.d.ts",
   "exports": {
     ".": {
       "types": "./lib/esm/types/index.d.ts",
-      "import": "./lib/esm/index.js",
-      "require": "./lib/cjs/build/index.js"
+      "import": "./lib/esm/index.js"
     },
     "./lib/esm/index.js": "./lib/esm/index.js",
-    "./lib/cjs/build/index.js": "./lib/cjs/build/index.js",
-    "./build": {
-      "require": "./lib/cjs/build/index.js"
-    },
     "./utils": {
       "types": "./lib/esm/types/utils/index.d.ts",
       "import": "./lib/esm/utils/index.js"
@@ -46,9 +41,8 @@
     "lib"
   ],
   "scripts": {
-    "nvm": "nvm use v18.17.0",
     "clean": "rimraf lib",
-    "build": "npm run nvm && npm run clean && rollup -c && npm run build-styles",
+    "build": "npm run clean && rollup -c && npm run build-styles",
     "build-styles": "node ./scripts/buildStyles.cjs"
   },
   "author": "liming",
@@ -81,9 +75,5 @@
     "js-md5": "^0.7.3",
     "lodash": "^4.17.21"
   },
-  "peerDependenciesMeta": {},
-  "dependencies": {
-    "picocolors": "^1.1.1",
-    "webpack-bundle-analyzer": "^4.10.2"
-  }
+  "peerDependenciesMeta": {}
 }

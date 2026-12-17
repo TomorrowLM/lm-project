@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { baseChildrenRoutes } from '@/router/baseRoutes.js';
+import { baseChildrenRoutes } from '@/router/baseRoutes.jsx';
 import { findRouteByPath } from '@/utils/index';
 import styles from './index.module.less';
 

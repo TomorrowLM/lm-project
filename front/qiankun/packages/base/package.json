@@ -2,13 +2,18 @@
   "name": "base-react-app",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
-    "nvm": "nvm use 18.17.0",
-    "serve": "npm run nvm  && cross-env APP_ENV=development webpack serve --config webpack.config.js",
-    "build": "cross-env APP_ENV=production webpack --config webpack.config.js"
+    "start": "vite",
+    "serve": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@lm/lint": "workspace:*",
+    "@lm/config": "workspace:*",
     "@lm/react-ui": "workspace:*",
     "@lm/shared": "workspace:*",
     "@r2wc/react-to-web-component": "^2.0.4",
@@ -29,20 +34,12 @@
     "web-vitals": "^2.1.4"
   },
   "devDependencies": {
-    "@babel/core": "^7.24.6",
-    "@babel/preset-env": "^7.24.6",
-    "@babel/preset-react": "^7.24.6",
     "@types/react": "^18.3.24",
     "@types/react-dom": "^18.3.7",
-    "babel-loader": "^8.4.1",
-    "cross-env": "^7.0.3",
-    "css-loader": "^6.5.0",
+    "@vitejs/plugin-react": "^6.0.0",
     "less": "^4.4.0",
-    "less-loader": "^10.2.0",
-    "mini-css-extract-plugin": "^2.9.2",
     "typescript": "^5.3.3",
-    "webpack": "^5.91.0",
-    "webpack-cli": "^5.1.4"
+    "vite": "^8.0.0"
   },
   "eslintConfig": {
     "extends": [

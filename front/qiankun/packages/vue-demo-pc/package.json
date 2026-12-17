@@ -30,8 +30,7 @@
     "vuex": "3.6.2"
   },
   "devDependencies": {
-    "@lm/cli": "workspace:^",
-    "@lm/lint": "workspace:^",
+    "@lm/config": "workspace:^",
     "@lm/shared": "workspace:^",
     "@types/node": "17.0.0",
     "@vue/cli-plugin-typescript": "~5.0.0",

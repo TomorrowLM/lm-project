@@ -1,1 +1,1 @@
-import "@lm/lint/tsLint/declare/vue2";
+import "@lm/config/declare/vue2";

@@ -1,4 +1,4 @@
-import viteBuilderMod from '../../npm/shared/src/build/vite/index.builder.js';
+import viteBuilderMod from '@lm/config/build/vite/index.builder.mjs';
 // import { createRequire } from 'node:module'
 // const require = createRequire(import.meta.url)
 // console.log('require:', require)

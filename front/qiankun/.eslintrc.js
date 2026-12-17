@@ -1,6 +1,6 @@
 module.exports = {
   root: true,
-  // extends: ['plugin:@lm/lint/js'],
+  // extends: ['@lm/config/eslint/javascript'],
   parserOptions: {
     ecmaVersion: 2020,
     sourceType: 'module',

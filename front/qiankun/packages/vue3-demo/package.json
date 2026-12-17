@@ -7,7 +7,7 @@
     "nvm": "nvm use 20.18.0",
     "serve": "cross-env APP_ENV=local.dev vite",
     "serve:qiankun": "npm run nvm && cross-env APP_ENV=local.qiankun vite",
-    "build": "vite build",
+    "build": "cross-env APP_ENV=production vite build",
     "build:qiankun": "npm run nvm && cross-env APP_ENV=production.qiankun vite build --mode production.qiankun",
     "preview": "vite preview",
     "test:unit": "vitest",
@@ -28,6 +28,7 @@
     "vue-router": "^4.3.0"
   },
   "devDependencies": {
+    "@lm/config": "workspace:^",
     "@element-plus/icons-vue": "^2.3.1",
     "@rollup/plugin-commonjs": "^28.0.3",
     "@rushstack/eslint-patch": "^1.3.3",

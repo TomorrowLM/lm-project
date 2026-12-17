@@ -1,1 +1,1 @@
-import "@lm/lint/tsLint/declare/react";
+import "@lm/config/declare/react";

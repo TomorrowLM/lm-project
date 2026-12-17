@@ -1,5 +1,5 @@
 const path = require('path');
-const { buildConfig } = require('@lm/shared');
+const { buildConfig } = require('@lm/config/build');
 const WebpackBaseBuilder = buildConfig.WebpackBaseBuilder;
 
 // 加载 .env.* 环境变量（用于代理地址等）

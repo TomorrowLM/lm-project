@@ -17,7 +17,8 @@
     "install:npm": "pnpm --filter \"{npm/**}\" build",
     "build:npm": "pnpm --filter \"{npm/**}\" build",
     "build": "npm-run-all --serial build:*",
-    "build:shared": "cd npm/shared && npm run build:rollup",
+    "build:shared": "pnpm --filter @lm/shared build",
+    "build:config": "pnpm --filter @lm/config build",
     "build:qiankun": " packages && rm -rf ./dist && npm run build:base && npm run build:web1 && npm run build:web2 && npm run build:web3 && npm run build:web4",
     "build:base": "cd packages/base && npm run build",
     "build:web1": "cd packages/vue-demo-mobile && npm run build:qiankun",
@@ -27,7 +28,7 @@
     "build:tsc": "tsc --build"
   },
   "devDependencies": {
-    "@lm/lint": "workspace:*",
+    "@lm/config": "workspace:*",
     "@types/lodash": "^4.17.21",
     "@types/vue": "^2.0.0",
     "nodemon": "^3.1.7",

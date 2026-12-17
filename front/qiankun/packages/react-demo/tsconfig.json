@@ -1,5 +1,5 @@
 {
-  "extends": "@lm/lint/tsLint/tsconfig.react.json",
+  "extends": "@lm/config/tsconfig/tsconfig.react.json",
   "compilerOptions": {
     "baseUrl": ".",
     // "typeRoots": [
